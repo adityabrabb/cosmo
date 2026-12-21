@@ -46,6 +46,7 @@ class App:
       self.replaced = False     # the user has corrected that request
       self.asking = {}          # the approval question now open
       self.last_reply = ""
+      self.talked = -C.TALK_SECONDS     # when the user was last heard
       self.shown = None
       self.microphone = Microphone()
       self.agent = None
@@ -63,6 +64,15 @@ class App:
    def speaking(self) -> bool:
       """Purpose: tell whether the assistant is talking."""
       return bool(self.speaker and self.speaker.speaking)
+
+   @property
+   def talking(self) -> bool:
+      """Purpose: tell whether a conversation with the user is going on."""
+      if self.standby or self.noisy:
+         return False
+      last = max(self.talked, self.speaker.ended)
+      return (self.speaking or self.agent.busy.is_set()
+              or time.monotonic() - last < C.TALK_SECONDS)
 
    def toggle_mute(self):
       """Purpose: turn listening off or on."""
@@ -169,7 +179,8 @@ class App:
             held = True
          if (self.speaking and not noise
              and segmenter.voiced >= C.NOISE_CHECK_SECONDS):
-            text = transcriber.text(np.concatenate(segmenter.active))
+            text = transcriber.text(np.concatenate(segmenter.active),
+                                    talking=True)
             if text and self._interrupts(text):
                self.speaker.hush()
             else:
@@ -179,7 +190,8 @@ class App:
          hint = C.NAME if self.standby or self.noisy else None
          early = segmenter.peek()
          if early is not None:
-            guess = (segmenter.voiced, hint, transcriber.text(early, hint))
+            guess = (segmenter.voiced, hint,
+                     transcriber.text(early, hint, self.talking))
             if (not self.standby and segmenter.voiced <= C.PEEK_VOICED_SECONDS
                   and self._urgent(guess[2])):
                segmenter.reset()
@@ -189,7 +201,7 @@ class App:
             if guess[:2] == (segmenter.last_voiced, hint):
                self._heard(guess[2])
             else:
-               self._heard(transcriber.text(audio, hint))
+               self._heard(transcriber.text(audio, hint, self.talking))
             guess = ()
          if not segmenter.active:
             self.speaker.resume()
@@ -228,6 +240,7 @@ class App:
       if not text:
          return
       self.log(f"heard: {text!r}")
+      self.talked = time.monotonic()
       # ----- Our questions end in "yes or no", so a lone "yes" is never
       # ----- taken for an echo of them
       if (not self._is_key_phrase(text) and self.speaker.is_echo(

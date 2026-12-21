@@ -99,11 +99,20 @@ LANGUAGE = _user.get("language", "en")
 MAX_NO_SPEECH = _user.get("max_doubt", 0.2)
 MAX_DOUBT_STOP = 0.5         # better to stop once too often
 MIN_CONFIDENCE = -1.0        # average log-probability of the words
+# ----- In a conversation the user is likely to speak, maybe from afar or over
+# ----- a reply. Measured: noise has doubt from 0.45 and confidence up to
+# ----- -0.75, while real sentences that were lost had doubt up to 0.6
+TALK_SECONDS = 30            # it lasts this long after the last words
+TALK_NO_SPEECH = max(0.35, MAX_NO_SPEECH)
+TALK_CONFIDENCE = -0.7       # this sure of the words, doubt does not matter
 # ----- What Whisper invents from faint noise, and nobody needs answered
 INVENTED = {"you", "thank you", "thank you very much", "thanks", "welcome",
             "youre welcome", "thanks for watching", "bye", "bye bye",
             "thank you for watching", "so", "oh", "hmm", "um", "uh"}
-STOP_WORDS = {"stop", "stop it", "cancel", "stop stop", "stop now"}
+STOP_WORDS = {"stop", "stop it", "cancel", "stop stop", "stop now",
+              "stop talking", "stop please", "please stop", "okay stop",
+              "ok stop", "wait stop", "shut up", "be quiet", "quiet",
+              "enough", "thats enough"}
 # ----- Said while it works, these replace the request it is working on
 CORRECTIONS = ("no", "wait", "actually", "i mean", "sorry", "scratch that",
                "forget that", "never mind", "nevermind", "instead")
@@ -145,7 +154,7 @@ AGENT_PHRASE = re.compile(
 # ----- Claude only: "switch to Haiku 5.5", "run on Opus"
 MODEL_SPELLINGS = {
    "haiku": "haikus?|haikoo|hai ?ku|hi ?ku|high ?ku|high ?coo",
-   "sonnet": "sonnets?|sonn?et|sonic",
+   "sonnet": "sonnets?|sonn?et|sonic|saw ?net|son ?net",
    "opus": "opus|opuss|opis|opas",
    "fable": "fables?",
 }

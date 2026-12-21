@@ -140,10 +140,11 @@ class Transcriber:
       # end for each Whisper choice
       raise RuntimeError(f"Speech to text failed: {last_error}")
 
-   def text(self, audio: np.ndarray, hint=None) -> str:
+   def text(self, audio: np.ndarray, hint=None, talking=False) -> str:
       """Purpose: return the words in the audio, or an empty string.
       Whisper turns noise into words too, so doubtful ones are dropped. A
       hint makes one word easier to hear, but noise more so as well.
+      While talking with the user, clear words count despite some doubt.
       """
       samples = audio.astype(np.float32)/32768.0
       parts, _ = self.model.transcribe(
@@ -153,7 +154,11 @@ class Transcriber:
       called = False
       for part in parts:
          words = part.text.strip()
-         limit = C.MAX_DOUBT_STOP if is_stop(words) else C.MAX_NO_SPEECH
+         limit = C.TALK_NO_SPEECH if talking else C.MAX_NO_SPEECH
+         if is_stop(words):
+            limit = C.MAX_DOUBT_STOP
+         elif talking and part.avg_logprob >= C.TALK_CONFIDENCE:
+            limit = 1.0
          # ----- Being called counts however noisy it is, and so does the
          # ----- request that follows. A lone name must be clear, though:
          # ----- far-off chatter can sound like one
