@@ -83,7 +83,7 @@ if (-not $NoShortcut) {
    $link.TargetPath = Join-Path (Split-Path $Python) $name
    $link.Arguments = "`"$root\handsfree\app.py`""
    $link.WorkingDirectory = $root
-   $link.IconLocation = "$deskdive\deskdive.exe"
+   $link.IconLocation = "$root\handsfree\bloo.ico"
    $link.Save()
    Write-Host 'Created the desktop shortcut "Handsfree PC".'
 }
