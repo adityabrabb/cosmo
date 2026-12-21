@@ -120,6 +120,8 @@ QUIT_PHRASE = re.compile(
    r"|(?:goodbye|bye|bye bye) (?:assistant|handsfree))"
    r"(?: now| please| completely)*")
 
+UNPAID = "requires usage credits"     # how Claude refuses a paid model
+MODEL_SECONDS = 10           # to wait for Claude to change its model
 OPENCODE_TRIES = 3           # then say that its model does not answer
 
 # ----- Agents: name -> (how we say it, how Whisper may write it)
@@ -139,6 +141,26 @@ AGENT_PHRASE = re.compile(
    r"|(?P<change>change|switch|set) (?:(?:your|the|my) )?(?:ai )?"
    r"(?:agent|brain|ai|model)(?: (?:over )?to (?P<to>.+?))?)"
    r"(?: code| cli| agent| model| mode| instead| now| please)*")
+
+# ----- Claude only: "switch to Haiku 5.5", "run on Opus"
+MODEL_SPELLINGS = {
+   "haiku": "haikus?|haikoo|hai ?ku|hi ?ku|high ?ku|high ?coo",
+   "sonnet": "sonnets?|sonn?et|sonic",
+   "opus": "opus|opuss|opis|opas",
+   "fable": "fables?",
+}
+MODEL_PHRASE = re.compile(
+   r"(?:ok(?:ay)? |hey |please |now |can you |could you |lets )*"
+   r"(?:(?:switch|change|go|move|set)(?: (?:your|the|my))?"
+   r"(?: (?:claude|cloud|ai))?(?: (?:model|ai|brain|agent))?"
+   r"(?: over| back)? to |(?:run|work) (?:on|with|using) |use )"
+   r"(?:the )?(?:claude |cloud )?(?:"
+   + "|".join(f"(?P<{name}>{heard})"
+              for name, heard in MODEL_SPELLINGS.items())
+   + r")(?: (?:version )?(?P<major>\d)(?: ?(?P<minor>\d))?)?"
+   r"(?: model| now| please| instead)*")
+DIGITS = {word: str(number) for number, word in enumerate(
+   "zero one two three four five six seven eight nine".split())}
 
 # ----- "I'm not talking to you" makes it wait until its name is called
 STANDBY_PHRASE = re.compile(

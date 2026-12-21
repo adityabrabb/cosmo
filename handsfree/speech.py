@@ -248,6 +248,23 @@ def wanted_agent(text: str):
    return "" if found["change"] else None
 
 
+def wanted_model(text: str) -> str:
+   """Purpose: return the Claude model the user wants, or nothing.
+   "Haiku" means the newest one; "Haiku 4.5" is that very version.
+   """
+   words = re.sub("['\u2019]", "", text.lower())
+   words = re.sub(r"[^a-z0-9]", " ", words).split()
+   words = [C.DIGITS.get(word, word) for word in words if word != "point"]
+   found = C.MODEL_PHRASE.fullmatch(" ".join(words))
+   if not found:
+      return ""
+   name = next(name for name in C.MODEL_SPELLINGS if found[name])
+   if not found["major"]:
+      return name
+   return "-".join(filter(None, ("claude", name, found["major"],
+                                 found["minor"])))
+
+
 def after_name(text: str, anywhere=False):
    """Purpose: return what follows the assistant's name.
    Returns None if it was not called: the name must open the sentence, or
@@ -270,7 +287,8 @@ def after_name(text: str, anywhere=False):
       rest = " ".join(words[:-1])
       # ----- "Stop Cosmo" is a call too, comma or not
       if rest.endswith(",") or any(phrase(rest) for phrase in (
-            is_stop, is_yes, is_no, is_quit, is_standby, wanted_agent)):
+            is_stop, is_yes, is_no, is_quit, is_standby)) or (
+               wanted_agent(rest) is not None or wanted_model(rest)):
          return rest.rstrip(" ,")
    return None
 

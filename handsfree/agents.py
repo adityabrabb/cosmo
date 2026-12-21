@@ -24,18 +24,25 @@ def configured() -> str:
    return C.AGENT if C.AGENT != "auto" else (installed() or [""])[0]
 
 
-def saved_agent() -> str:
-   """Purpose: return the agent last switched to, or the configured one."""
+def saved_agent() -> tuple:
+   """Purpose: return the agent last switched to, and its model if chosen."""
    if C.AGENT_FILE.exists():
-      name = C.AGENT_FILE.read_text(encoding="utf-8").strip()
+      name, _, model = C.AGENT_FILE.read_text(
+         encoding="utf-8").strip().partition(" ")
       if name in installed():
-         return name
-   return configured()
+         return name, model
+   return configured(), ""
+
+
+def save_agent(agent, model: str):
+   """Purpose: start with this agent next time."""
+   C.AGENT_FILE.write_text(f"{agent.NAME} {model}".strip(),
+                           encoding="utf-8")
 
 
 def choose_agent(log, on_reply=print):
    """Purpose: return the agent to start with."""
-   name = saved_agent()
+   name, model = saved_agent()
    if name in ("claude", "codex") and not online():
       log(f"no internet, so {name} cannot answer")
       name = "local"
@@ -43,7 +50,10 @@ def choose_agent(log, on_reply=print):
       raise RuntimeError("Install Claude Code, Codex, OpenCode or Ollama, "
                          "or set custom_command in config.toml")
    log(f"agent: {name}")
-   return make_agent(name, log, on_reply)
+   agent = make_agent(name, log, on_reply)
+   if name == "claude" and model:
+      agent.chosen_model = model
+   return agent
 
 
 def make_agent(name: str, log, on_reply):

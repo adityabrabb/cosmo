@@ -1,6 +1,7 @@
 """Purpose: use Claude Code, kept running so replies start fast."""
 import json
 import queue
+import re
 import subprocess
 import threading
 import time
@@ -21,6 +22,22 @@ class ClaudeAgent(BaseAgent):
       self.lock = threading.Lock()
       self.unread = 0              # messages Claude has not taken in yet
       self.open = False            # whether a job can still be steered
+      self.model_before = "sonnet"
+
+   @property
+   def label(self) -> str:
+      """Purpose: name the model in use, such as HAIKU."""
+      return model_name(self.chosen_model).split()[0].upper()
+
+   def ask(self, text: str) -> str:
+      """Purpose: answer, with the last model if the new one is not paid."""
+      reply = super().ask(text)
+      if C.UNPAID not in reply or self.chosen_model == self.model_before:
+         return reply
+      denied = model_name(self.chosen_model)
+      back = model_name(self.set_model(self.model_before))
+      return (f"{denied} needs paid usage credits, so I'm back on {back}. "
+              + super().ask(text))
 
    def start(self):
       """Purpose: launch Claude with only the tools it needs."""
@@ -162,6 +179,27 @@ class ClaudeAgent(BaseAgent):
             self.note_result(part["content"])
       # end for each part
 
+   def set_model(self, name: str) -> str:
+      """Purpose: change Claude's model; the conversation goes on."""
+      self._write({"type": "control_request", "request_id": "model",
+                   "request": {"subtype": "set_model", "model": name}})
+      deadline = time.monotonic() + C.MODEL_SECONDS
+      while time.monotonic() < deadline:
+         try:
+            event = self.events.get(timeout=1)
+         except queue.Empty:
+            continue
+         answer = event.get("response") or {}
+         if answer.get("request_id") == "model":
+            if answer.get("subtype") != "success":
+               self.log(f"model: {answer.get('error')}")
+               return ""
+            self.model_before = self.chosen_model or "sonnet"
+            self.chosen_model = answer["response"]["model"]
+            return self.chosen_model
+      # end while waiting
+      return ""
+
    def interrupt(self):
       """Purpose: cancel the running request."""
       if self.busy.is_set():
@@ -177,6 +215,15 @@ class ClaudeAgent(BaseAgent):
          self.process.wait(C.EXIT_LIMIT_SECONDS)
       except (OSError, subprocess.TimeoutExpired):
          end_tree(self.process)
+
+
+def model_name(model: str) -> str:
+   """Purpose: turn claude-haiku-4-5-20251001 into "Haiku 4.5"."""
+   found = re.match(r"claude-([a-z]+)-(\d+)(?:-(\d)(?!\d))?", model)
+   if not found:
+      return model.capitalize() or "Claude"
+   name, major, minor = found.groups()
+   return f"{name.capitalize()} {major}" + (f".{minor}" if minor else "")
 
 
 def parts_of(event: dict) -> list:

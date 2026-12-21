@@ -56,6 +56,7 @@ Just talk. These are worth knowing:
 | "I'm not talking to you" | Make him wait quietly |
 | "Cosmo" | Call him back |
 | "Run on Codex" | Change which AI answers |
+| "Switch to Haiku 5.5" | Change the Claude model |
 | "Change your voice to Joe" | Change how he sounds |
 | "Close yourself" | Quit |
 
@@ -104,6 +105,12 @@ A small model handles simple commands, not long jobs, and makes more mistakes.
 It cannot click, type or see the screen. It still cannot delete, move, force
 quit or shut down without your spoken yes. It was tested with
 `huihui_ai/qwen3.5-abliterated:2b`, a 1.9 GB variant.
+
+### Claude's models
+
+Say "switch to Haiku", "Sonnet", "Opus" or "Fable" for the newest one, or name
+a version, as in "switch to Haiku 4.5". It takes effect at once and the
+conversation goes on. If a model needs paid credits, he says so and goes back.
 
 ## Settings
 

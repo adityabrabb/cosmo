@@ -255,11 +255,13 @@ def change_voice(name: str) -> str:
    return f"Your next reply is spoken by {name}"
 
 
-def change_agent(name: str) -> str:
+def change_agent(name: str, model: str = "") -> str:
    """Purpose: ask the voice app to let another AI answer."""
    if name not in C.AGENT_NAMES:
       raise ValueError(f"choose one of: {', '.join(C.AGENT_NAMES)}")
-   approval.write(approval.REQUEST, {"agent": name})
+   if model and (name != "claude" or model not in C.MODEL_SPELLINGS):
+      raise ValueError(f"only claude has: {', '.join(C.MODEL_SPELLINGS)}")
+   approval.write(approval.REQUEST, {"agent": name, "model": model})
    return "The app switches after your reply and says so. Reply: Okay."
 
 
@@ -298,7 +300,7 @@ def number(low: int, high: int) -> dict:
 WINDOW = {"name": words("Part of its title")}
 PATH = {"path": words("Relative to the home folder, e.g. Downloads/a.pdf")}
 ASKS = " Asks the user itself, so call it directly."
-OPTIONAL = {"browser", "times"}
+OPTIONAL = {"browser", "times", "model"}
 
 # ----- name: (function, description, inputs)
 TOOLS = {
@@ -357,7 +359,8 @@ APP_TOOLS = {
    "change_agent": (change_agent, "Change which AI answers the user, as in "
                     "'switch to Codex'. Not for opening or showing an app. "
                     "local is the offline model.",
-                    {"name": choice(*C.AGENT_NAMES)}),
+                    {"name": choice(*C.AGENT_NAMES),
+                     "model": choice(*C.MODEL_SPELLINGS)}),
    "quit_assistant": (quit_assistant, "Close this voice assistant itself, "
                       "only when the user asks for that.", {}),
 }

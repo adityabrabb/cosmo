@@ -16,12 +16,13 @@ import numpy as np
 import approval
 import constants as C
 from agent_base import deskdive_running, is_ignore
+from agent_claude import model_name
 from agents import (choices, choose_agent, installed, make_agent,
-                    obstacle)
+                    obstacle, save_agent)
 from pill import Pill
 from speech import (Microphone, Segmenter, Transcriber, after_name,
                     is_correction, is_no, is_quit, is_standby, is_stop,
-                    is_yes, plain, wanted_agent)
+                    is_yes, plain, wanted_agent, wanted_model)
 from voice import Speaker
 
 
@@ -49,6 +50,7 @@ class App:
       self.microphone = Microphone()
       self.agent = None
       self.next_agent = ""      # the one the user wants to switch to
+      self.next_model = ""      # and its model, for Claude only
       self.switching = False
       self.speaker = None
       self.pill = Pill(self.toggle_mute, self.close, self.agent_menu)
@@ -72,9 +74,9 @@ class App:
                lambda name=name: self.change_agent(name))
               for name in installed()] if self.ready else []
 
-   def change_agent(self, name: str):
+   def change_agent(self, name: str, model: str = ""):
       """Purpose: switch once the running request is done."""
-      self.next_agent = name
+      self.next_agent, self.next_model = name, model
       self.requests.put("")     # wakes the worker
 
    def close(self):
@@ -252,6 +254,8 @@ class App:
          self.standby = True
          self.log("  standing by")
          self.speaker.say(f"Okay. Say {C.NAME} when you need me.")
+      elif wanted_model(text):
+         self.change_agent("claude", wanted_model(text))
       elif wanted_agent(text) is not None:
          if wanted_agent(text):
             self.change_agent(wanted_agent(text))
@@ -315,7 +319,11 @@ class App:
          self.current = text
          self.replaced = False
          self.begun = begun = time.monotonic()
+         model = self.agent.chosen_model
          reply = self.agent.ask(text)
+         if model != self.agent.chosen_model:
+            # ----- It went back, because the new one needs paid credits
+            save_agent(self.agent, self.agent.chosen_model)
          self.took = time.monotonic() - begun
          if self.closing.is_set():
             return
@@ -332,6 +340,10 @@ class App:
    def _switch(self):
       """Purpose: let another agent answer, or keep the present one."""
       name, self.next_agent = self.next_agent, ""
+      model, self.next_model = self.next_model, ""
+      if model and name == self.agent.NAME:
+         self._set_model(model)
+         return
       spoken = C.AGENT_NAMES[name][0]
       old = self.agent
       problem = (f"I'm already running on {spoken}." if name == old.NAME
@@ -360,12 +372,29 @@ class App:
          if self.closing.is_set():
             new.stop()
             return
-         C.AGENT_FILE.write_text(name, encoding="utf-8")
          self.log(f"agent: {name}")
+         if model:
+            self._set_model(model)
+            return
+         save_agent(new, "")
          self.last_reply = f"Now running on {spoken}."
          self.speaker.say(self.last_reply)
       finally:
          self.switching = False
+
+   def _set_model(self, wanted: str):
+      """Purpose: change the model of Claude and say so."""
+      model = self.agent.set_model(wanted)
+      if model:
+         save_agent(self.agent, model)
+         self.took = 0.0
+         self.log(f"model: {model}")
+         self.last_reply = f"Now running on {model_name(model)}."
+      else:
+         self.last_reply = (f"I can't get {model_name(wanted)}, so I'm "
+                            "staying on "
+                            f"{model_name(self.agent.chosen_model)}.")
+      self.speaker.say(self.last_reply)
 
    def _speak(self, reply: str):
       """Purpose: say a reply unless the speech was not for us."""
@@ -384,7 +413,7 @@ class App:
       if "voice" in wanted and self.speaker.use(wanted["voice"]):
          self.log(f"voice: {wanted['voice']}")
       if wanted.get("agent"):
-         self.change_agent(wanted["agent"])
+         self.change_agent(wanted["agent"], wanted.get("model", ""))
       if wanted.get("quit"):
          self._thread(self.quit)
 
@@ -431,7 +460,7 @@ class App:
 
    def _tag(self) -> str:
       """Purpose: say how he is running: which AI, and how fast."""
-      name = self.agent.NAME.upper()
+      name = self.agent.label
       if self.muted:
          return "MIC OFF"
       if self.standby:

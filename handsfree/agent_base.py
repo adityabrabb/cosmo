@@ -43,6 +43,11 @@ class BaseAgent:
       self.notes = ""
       self.busy = threading.Event()
 
+   @property
+   def label(self) -> str:
+      """Purpose: name this agent on the pill."""
+      return self.NAME.upper()
+
    def start(self):
       """Purpose: get ready. Backends without a process need nothing."""
 
@@ -51,6 +56,12 @@ class BaseAgent:
 
    def interrupt(self):
       """Purpose: cancel the running request."""
+
+   def set_model(self, name: str) -> str:
+      """Purpose: change the model and return its full name.
+      Returns nothing if this agent cannot, or if there is no such model.
+      """
+      return ""
 
    def steer(self, text: str) -> bool:
       """Purpose: pass new speech into the running job.
