@@ -71,6 +71,49 @@ def take_screenshot() -> str:
    return "Saved to Pictures, Screenshots"
 
 
+def set_mute(muted: bool) -> str:
+   """Purpose: turn the speakers' sound off or on, whatever it was.
+   The mute key only toggles, so "unmute" could silence the PC.
+   """
+   ole32 = ctypes.OleDLL("ole32")
+   ole32.CoInitialize(None)
+
+   def identity(text: str):
+      number = (ctypes.c_byte*16)()
+      ole32.CLSIDFromString(text, number)
+      return number
+
+   def call(thing, slot: int, *inputs):
+      # ----- A COM object starts with a pointer to its table of functions
+      table = ctypes.cast(thing, ctypes.POINTER(ctypes.POINTER(
+         ctypes.c_void_p))).contents
+      kind = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p,
+                                *[type(i) for i in inputs])
+      kind(table[slot])(thing, *inputs)
+
+   def pointer(value) -> ctypes.c_void_p:
+      return ctypes.cast(ctypes.byref(value), ctypes.c_void_p)
+
+   devices, speakers, volume = (ctypes.c_void_p() for _ in range(3))
+   before = wintypes.BOOL()
+   # ----- Named, because Windows reads it after this line has ended
+   volume_control = identity("{5CDF2C82-841E-4546-9722-0CF74078229A}")
+   ole32.CoCreateInstance(
+      identity("{BCDE0395-E52F-467C-8E3D-C4579291692E}"), None, 1,
+      identity("{A95664D2-9614-4F35-A746-DE8DB63617E6}"),
+      ctypes.byref(devices))
+   call(devices, 4, ctypes.c_int(0), ctypes.c_int(1), pointer(speakers))
+   call(speakers, 3, pointer(volume_control), ctypes.c_int(1),
+        ctypes.c_void_p(), pointer(volume))
+   call(volume, 15, pointer(before))
+   call(volume, 14, wintypes.BOOL(muted), ctypes.c_void_p())
+   for thing in (volume, speakers, devices):
+      call(thing, 2)
+   state = "muted" if muted else "on"
+   return f"The sound {'was already' if bool(before) == muted else 'is'} " \
+          f"{state}"
+
+
 def open_settings(page: str) -> str:
    """Purpose: open one page of Windows Settings."""
    os.startfile(f"ms-settings:{C.SETTINGS_PAGES[page]}")

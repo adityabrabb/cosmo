@@ -29,7 +29,7 @@ WM_CLOSE = 0x0010
 SW_RESTORE = 9
 UNUSED_KEY = 0xE8            # assigned to nothing, so it is harmless
 MEDIA_KEYS = {"play_pause": 0xB3, "next": 0xB0, "previous": 0xB1,
-              "mute": 0xAD, "volume_down": 0xAE, "volume_up": 0xAF}
+              "volume_down": 0xAE, "volume_up": 0xAF}
 ENUM_WINDOWS = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND,
                                   wintypes.LPARAM)
 user32.GetForegroundWindow.restype = wintypes.HWND
@@ -261,7 +261,9 @@ def quit_assistant() -> str:
 
 
 def media(action: str, times: int = 0) -> str:
-   """Purpose: press a media or volume key."""
+   """Purpose: press a media or volume key, or set mute on or off."""
+   if action in ("mute", "unmute"):
+      return pc_system.set_mute(action == "mute")
    # ----- "Louder" should be noticeable; a song is skipped once
    times = times or (5 if action in ("volume_up", "volume_down") else 1)
    for _ in range(max(1, min(int(times), 50))):
@@ -317,7 +319,8 @@ TOOLS = {
                        "the user.", {}),
    "media": (media, "Music, video and volume keys. next skips the song. One "
              "volume step is 2 percent; times is only for volume.",
-             {"action": choice(*MEDIA_KEYS), "times": number(1, 50)}),
+             {"action": choice(*MEDIA_KEYS, "mute", "unmute"),
+              "times": number(1, 50)}),
    "set_brightness": (pc_system.set_brightness, "Set screen brightness.",
                       {"percent": number(5, 100)}),
    "open_settings": (pc_system.open_settings, "Open a Windows Settings "

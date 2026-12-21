@@ -28,6 +28,7 @@ class Speaker:
       self.playing.set()
       self.pending = 0
       self.lock = threading.Lock()
+      self.loading = threading.Lock()
       self.said = ""
       self.ended = 0.0
       self.online_after = 0.0
@@ -93,6 +94,9 @@ class Speaker:
       # ----- The offline voice needs memory, so it loads only if used
       if C.VOICES[self.voice][0] == "offline":
          self._offline()
+      else:
+         # ----- Loaded now, or the first reply would wait for them
+         import av, edge_tts   # noqa: E401, F401
       while True:
          text = self.lines.get()
          try:
@@ -113,7 +117,7 @@ class Speaker:
       engine, name = C.VOICES[self.voice]
       if engine == "online" and time.monotonic() >= self.online_after:
          try:
-            self._play(buffered(online_audio(text, name)))
+            self._play(buffered(online_audio(text, name, self._get_ready)))
             return
          except NoSound as error:
             # ----- Do not make the user wait for it again right away
@@ -125,14 +129,19 @@ class Speaker:
       if kokoro and not self.cancelled.is_set():
          self._play(offline_audio(kokoro, text, name))
 
+   def _get_ready(self):
+      """Purpose: load the offline voice while the online one is slow."""
+      threading.Thread(target=self._offline, daemon=True).start()
+
    def _offline(self):
       """Purpose: return the offline voice, loading it the first time."""
-      if not self.kokoro:
-         try:
-            self.kokoro = load_kokoro(self.log)
-         except Exception as error:
-            self.log(f"offline voice unavailable: {error}")
-      return self.kokoro
+      with self.loading:
+         if not self.kokoro:
+            try:
+               self.kokoro = load_kokoro(self.log)
+            except Exception as error:
+               self.log(f"offline voice unavailable: {error}")
+         return self.kokoro
 
    def _play(self, chunks):
       """Purpose: play audio as it arrives; stop or hold on request."""
@@ -175,7 +184,7 @@ def offline_audio(kokoro, text: str, name: str):
                              lang=accent)[0]
 
 
-def online_audio(text: str, name: str):
+def online_audio(text: str, name: str, on_slow=lambda: None):
    """Purpose: yield audio from Microsoft's voice service as it streams.
    Now and then a connection hangs. A second one then races it, and the
    first to answer is used. Raises NoSound if neither does in time.
@@ -207,6 +216,7 @@ def online_audio(text: str, name: str):
          return
       elif tries == 1:
          tries = 2
+         on_slow()
          fetch_speech(text, name, data, 2)
       else:
          raise NoSound(f"{type(part).__name__}: {str(part)[:80]}")
