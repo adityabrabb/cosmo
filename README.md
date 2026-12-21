@@ -15,7 +15,9 @@ hold, no chat window.
   of a chain of screenshots and clicks.
 - **Asks first.** Deleting, moving, force-quitting and power need your spoken
   yes, which the app checks itself.
-- **Ignores the room.** Talk that is not meant for it gets no answer.
+- **Ignores the room.** Talk that is not meant for it gets no answer. Say "I'm
+  not talking to you" and it waits for its name; until then nothing you say
+  is sent or logged. Change the name in `config.toml`.
 - **No extra API key.** It uses the agent's own sign-in and limits.
 
 ## Install
@@ -48,6 +50,8 @@ it faster; without one it uses a smaller model on the processor.
 | Say "no wait, ..." | Change your last request |
 | Say "yes" or "no" | Answer when it asks for approval |
 | Say "change your voice to Joe" | Pick another voice |
+| Say "I'm not talking to you" | Make it wait quietly |
+| Say its name, "Cosmo" | Call it back |
 | Say "close yourself" | Quit |
 | Click the pill | Mute or unmute |
 | Press Ctrl+Enter | Allow an action that shows **Confirm** |

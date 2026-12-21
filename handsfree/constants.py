@@ -24,6 +24,7 @@ CONTROL_DIR.mkdir(parents=True, exist_ok=True)
 # ----- The user's choices
 _user = (tomllib.loads(CONFIG_FILE.read_text(encoding="utf-8"))
          if CONFIG_FILE.exists() else {})
+NAME = str(_user.get("name", "Cosmo")).strip() or "Cosmo"
 AGENT = _user.get("agent", "auto")
 MODEL = _user.get("model", "")       # empty means the agent's default
 LOCAL_MODEL = _user.get("local_model", "")   # empty: the smallest one
@@ -102,6 +103,15 @@ QUIT_PHRASE = re.compile(
    r"|(?:goodbye|bye|bye bye) (?:assistant|handsfree))"
    r"(?: now| please| completely)*")
 
+# ----- "I'm not talking to you" makes it wait until its name is called
+STANDBY_PHRASE = re.compile(
+   r"(?:.* )?(?:im|i am|i was|i wasnt|we are|were|we were|we werent)"
+   r"(?: just| really)?(?: not)? (?:talking|speaking) (?:to|with) (?:you|u)"
+   r"(?: \w+)?|(?:please |just |go on )?(?:stand ?by|go quiet)"
+   r"(?: \w+)?")
+GREETINGS = {"hey", "hi", "hello", "ok", "okay", "yo", "oi", "so"}
+NAME_LIKENESS = 0.8          # accepts "Kosmo" and "Cosmos"
+
 # ----- Spoken progress during long jobs
 PROGRESS_FIRST_SECONDS = 6     # quicker jobs only get their result spoken
 PROGRESS_SILENCE_SECONDS = 25  # then say that it is still working
@@ -139,7 +149,8 @@ IGNORE_TOKEN = "IGNORE"
 MAX_CONTEXT_TOKENS = 40000   # screenshots pile up; past this, start fresh
 KEPT_TURNS = 8               # recent exchanges carried into a fresh start
 RULES = (
-   "You are a hands-free voice assistant that controls this Windows PC. "
+   f"You are {NAME}, a hands-free voice assistant that controls this "
+   "Windows PC. "
    "Each user message is a speech transcript from an open microphone, so "
    "it can contain mishearings, and it can be other people talking, a "
    "video or music. Judge each message by itself, whatever came before. A "
@@ -195,7 +206,8 @@ LOCAL_REPLY_TOKENS = 300
 LOCAL_RESULT_LETTERS = 3000
 LOCAL_STEPS = 10
 LOCAL_RULES = (
-   "You control this Windows PC with tools for a user who speaks to you. "
+   f"You are {NAME}. You control this Windows PC with tools for a user who "
+   "speaks to you. "
    "Use the one right tool at once, then answer in one short plain "
    "sentence. Answer questions and sums yourself, without a tool, in "
    "digits.\n"
@@ -275,6 +287,7 @@ STATES = {
    "listening": ("Listening", "#2ecc71"),
    "hearing": ("Hearing you...", "#3498db"),
    "thinking": ("Working... say stop to cancel", "#f39c12"),
+   "standby": ("Standing by", "#7f8c8d"),
    "approve": ("Say yes or no", "#f1c40f"),
    "confirm": ("Press Ctrl+Enter to allow", "#f1c40f"),
    "speaking": ("Speaking", "#9b59b6"),

@@ -38,7 +38,11 @@ SPEECH = {
            "holiday, then for resume, one at a time, and tell me which had "
            "the most.",
    "voice": "Change your voice to Joe.",
-   "quit": "Okay, close yourself now.",
+   "leave": "I'm not talking to you.",
+   "chat": "What is seven times six? Open my downloads folder.",
+   "name": f"{C.NAME}.",
+   "call": f"Hey {C.NAME}, what is seven times six?",
+   "quit": f"{C.NAME}, close yourself now.",
 }
 
 
@@ -158,6 +162,35 @@ def approving(app: App, clips: dict, play, banana: Path):
       until(lambda: not app.speaking, 20)
 
 
+def standing_by(app: App, clips: dict, play):
+   """Purpose: tell it to stay out, then call it back by name."""
+   start = log_size()
+   play(clips["leave"])
+   check("'I'm not talking to you' puts it on standby",
+         "standing by" in wait_log("standing by|reply after", start))
+   until(lambda: not app.speaking, 10)
+   start = log_size()
+   play(clips["chat"])
+   time.sleep(6)
+   # ----- Doubtful sounds may still be logged, but not the user's words
+   said = C.LOG_FILE.read_text(encoding="utf-8")[start:]
+   check("it ignores commands and logs none of it",
+         "heard" not in said and "seven" not in said
+         and not app.agent.busy.is_set() and not app.speaking, said)
+   play(clips["name"])
+   check("its name wakes it", until(
+      lambda: app.speaker.said == "Yes?" and not app.standby, 6) >= 0)
+   until(lambda: not app.speaking, 5)
+   play(clips["leave"])
+   until(lambda: app.standby, 6)
+   until(lambda: not app.speaking, 10)
+   start = log_size()
+   play(clips["call"])
+   check("its name and a request in one go", bool(re.search(
+      "42|forty.two", wait_log(r"reply after .*\n", start), re.I)))
+   until(lambda: not app.speaking, 15)
+
+
 def main() -> int:
    """Purpose: run every live check, ending with quitting by voice."""
    banana = Path.home()/"Downloads"/"banana test"
@@ -166,7 +199,8 @@ def main() -> int:
    chosen = (C.VOICE_FILE.read_text(encoding="utf-8")
             if C.VOICE_FILE.exists() else None)
    with tempfile.TemporaryDirectory() as folder:
-      clips = {key: spoken(text, "David", 0, Path(folder)/f"{key}.wav")
+      clips = {key: spoken(text.replace("'", "''"), "David", 0,
+                           Path(folder)/f"{key}.wav")
                for key, text in SPEECH.items()}
    if C.AGENT == "local":
       cut_internet()
@@ -184,6 +218,7 @@ def main() -> int:
          talking(app, clips, play)
          working(app, clips, play)
          approving(app, clips, play, banana)
+         standing_by(app, clips, play)
          start = log_size()
          play(clips["voice"])
          text = wait_log(r"reply after .*\n", start)

@@ -1,5 +1,6 @@
 """Purpose: hear the user: microphone, speech to text, key phrases."""
 import collections
+import difflib
 import os
 import queue
 import re
@@ -119,14 +120,15 @@ class Transcriber:
       # end for each Whisper choice
       raise RuntimeError(f"Speech to text failed: {last_error}")
 
-   def text(self, audio: np.ndarray) -> str:
+   def text(self, audio: np.ndarray, hint=None) -> str:
       """Purpose: return the words in the audio, or an empty string.
-      Whisper turns noise into words too, so doubtful ones are dropped.
+      Whisper turns noise into words too, so doubtful ones are dropped. A
+      hint makes one word easier to hear, but noise more so as well.
       """
       samples = audio.astype(np.float32)/32768.0
       parts, _ = self.model.transcribe(
          samples, language=C.LANGUAGE, beam_size=3, vad_filter=True,
-         condition_on_previous_text=False)
+         condition_on_previous_text=False, hotwords=hint)
       kept = []
       for part in parts:
          words = part.text.strip()
@@ -187,6 +189,38 @@ def is_no(text: str) -> bool:
 def is_quit(text: str) -> bool:
    """Purpose: tell whether the user told the assistant itself to close."""
    return bool(C.QUIT_PHRASE.fullmatch(plain(text)))
+
+
+def is_standby(text: str) -> bool:
+   """Purpose: tell whether the user wants it to stay out of this."""
+   words = plain(text)
+   if not C.STANDBY_PHRASE.fullmatch(words):
+      return False
+   # ----- "I was talking to you" means the opposite
+   return "talking" not in words and "speaking" not in words or bool(
+      re.search(r"\b(not|wasnt|werent)\b", words))
+
+
+def after_name(text: str):
+   """Purpose: return what follows the assistant's name.
+   Returns None if it was not called: the name must open or end the
+   sentence, so that talk about someone called Cosmo does not count.
+   """
+   words = text.split()
+   greeting = 0
+   while greeting < len(words) and plain(words[greeting]) in C.GREETINGS:
+      greeting += 1
+   if greeting < len(words) and like_name(words[greeting]):
+      return " ".join(words[greeting + 1:])
+   if words and like_name(words[-1]):
+      return " ".join(words[:-1]).rstrip(" ,")
+   return None
+
+
+def like_name(word: str) -> bool:
+   """Purpose: tell whether a word is the name, allowing for spelling."""
+   return difflib.SequenceMatcher(
+      None, plain(word), plain(C.NAME)).ratio() >= C.NAME_LIKENESS
 
 
 def is_correction(text: str) -> bool:

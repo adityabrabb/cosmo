@@ -17,8 +17,9 @@ import constants as C
 from agent_base import deskdive_running, is_ignore
 from agents import choose_agent
 from pill import Pill
-from speech import (Microphone, Segmenter, Transcriber, is_correction, is_no,
-                    is_quit, is_stop, is_yes, plain)
+from speech import (Microphone, Segmenter, Transcriber, after_name,
+                    is_correction, is_no, is_quit, is_standby, is_stop,
+                    is_yes, plain)
 from voice import Speaker
 
 
@@ -31,6 +32,7 @@ class App:
       self.closing = threading.Event()
       self.ready = False
       self.muted = False
+      self.standby = False      # waiting for its name
       self.hearing = False
       self.echoes = 0           # times this mic heard our own voice
       self.requests = queue.Queue()
@@ -147,11 +149,12 @@ class App:
                # ----- A fan or its own voice must not keep it silent
                noise = True
                self.speaker.resume()
-         early = segmenter.peek()
+         early = None if self.standby else segmenter.peek()
          if early is not None and self._urgent(transcriber.text(early)):
             segmenter.reset()
          if audio is not None:
-            self._heard(transcriber.text(audio))
+            self._heard(transcriber.text(
+               audio, C.NAME if self.standby else None))
          if not segmenter.active:
             self.speaker.resume()
       # end while open
@@ -163,16 +166,18 @@ class App:
 
    def _urgent(self, text: str) -> bool:
       """Purpose: act on a key phrase without waiting for more words."""
-      known = self._is_key_phrase(text)
+      known = self._is_key_phrase(after_name(text) or text)
       if known:
          self._heard(text)
       return known
 
    def _heard(self, text: str):
       """Purpose: send one sentence to where it matters right now."""
-      self.log(f"heard: {text!r}")
+      if self.standby:
+         text = self._if_called(text)
       if not text:
          return
+      self.log(f"heard: {text!r}")
       # ----- Our questions end in "yes or no", so a lone "yes" is never
       # ----- taken for an echo of them
       if (not self._is_key_phrase(text) and self.speaker.is_echo(
@@ -181,10 +186,19 @@ class App:
          self.log("  that was my own voice")
          return
       self.speaker.hush()
+      called = after_name(text)
+      text = called or text      # "Cosmo, stop" means "stop"
       if self.asking and (is_yes(text) or is_no(text)):
          self._answer(is_yes(text))
       elif is_quit(text):
          self.quit()
+      elif is_standby(text):
+         self._cancel()
+         self.standby = True
+         self.log("  standing by")
+         self.speaker.say(f"Okay. Say {C.NAME} when you need me.")
+      elif called == "":
+         self.speaker.say("Yes?")
       elif is_stop(text):
          self._cancel()
       elif not self.agent.busy.is_set():
@@ -200,6 +214,19 @@ class App:
          self.log("  passed on mid-job")
       else:
          self.requests.put(text)
+
+   def _if_called(self, text: str) -> str:
+      """Purpose: on standby, react to the name and to nothing else.
+      What was said is not logged or passed on.
+      """
+      rest = after_name(text)
+      if rest is None or is_standby(text):
+         return ""
+      self.standby = False
+      self.log("called by name")
+      if not rest:
+         self.speaker.say("Yes?")
+      return rest
 
    def _cancel(self):
       """Purpose: stop the running request and drop waiting ones."""
@@ -301,6 +328,8 @@ class App:
          state = ("approve", self.asking["text"])
       elif self.muted:
          state = ("muted", "")
+      elif self.standby and not self.speaking:
+         state = ("standby", f"Say {C.NAME}")
       elif self.hearing:
          state = ("hearing", "")
       elif self.agent.reviewing:

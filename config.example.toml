@@ -19,6 +19,9 @@ agent = "auto"
 # "default", "chrome", "edge", "firefox" or "brave"
 browser = "default"
 
+# What you call it. Say "I'm not talking to you" and it waits for its name.
+name = "Cosmo"
+
 # How it sounds: amy, kristin, joe, norman, alba, cori or alan. All run on
 # this computer; each is a 63 MB download the first time.
 voice = "amy"
