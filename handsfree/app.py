@@ -1,0 +1,305 @@
+"""Purpose: hands-free voice control: listen, let an AI agent act, answer.
+
+Three threads share the work. _listen never stops hearing, even while the
+agent works or the voice speaks. _work runs one request at a time. _tick
+handles approvals, spoken progress and the pill.
+"""
+import queue
+import sys
+import threading
+import time
+import traceback
+
+import approval
+import constants as C
+from agent_base import deskdive_running, is_ignore
+from agents import choose_agent
+from pill import Pill
+from speech import (Microphone, Segmenter, Transcriber, is_correction, is_no,
+                    is_quit, is_stop, is_yes, plain)
+from voice import Speaker
+
+
+class App:
+   """Purpose: connect the microphone, the agent, the voice and the pill."""
+
+   def __init__(self):
+      self.log_file = open(C.LOG_FILE, "w", encoding="utf-8", buffering=1)
+      self.started = time.monotonic()
+      self.closing = threading.Event()
+      self.ready = False
+      self.muted = False
+      self.hearing = False
+      self.echoes = 0           # times this mic heard our own voice
+      self.requests = queue.Queue()
+      self.current = ""         # the request being worked on
+      self.replaced = False     # the user has corrected that request
+      self.asking = {}          # the approval question now open
+      self.last_reply = ""
+      self.shown = None
+      self.microphone = Microphone()
+      self.agent = None
+      self.speaker = None
+      self.pill = Pill(self.toggle_mute, self.close)
+
+   def log(self, text: str):
+      """Purpose: write one timed line to the log of this run."""
+      self.log_file.write(f"{time.monotonic() - self.started:7.1f} {text}\n")
+
+   @property
+   def speaking(self) -> bool:
+      """Purpose: tell whether the assistant is talking."""
+      return bool(self.speaker and self.speaker.speaking)
+
+   def toggle_mute(self):
+      """Purpose: turn listening off or on."""
+      self.muted = not self.muted
+
+   def close(self):
+      """Purpose: quit and release the mic, the agent and DeskDive."""
+      self.closing.set()
+      self.requests.put(None)
+      self._answer(False)
+      if self.agent:
+         self.agent.interrupt()
+      self.pill.show("close")
+
+   def quit(self):
+      """Purpose: say goodbye, then close."""
+      self.log("asked to quit")
+      self._cancel()
+      self.speaker.hush()
+      self.speaker.finish(1)
+      self.speaker.say("Goodbye.")
+      self.speaker.finish(C.VOICE_WAIT_SECONDS + 4)
+      self.close()
+
+   def run(self):
+      """Purpose: show the pill until the user closes it."""
+      approval.clear()
+      self._thread(self._listen)
+      self.pill.root.mainloop()
+      self.closing.set()
+      self.microphone.stop()
+      if self.speaker:
+         self.speaker.hush()
+      if self.agent:
+         self.agent.stop()
+      approval.clear()
+      self.log("closed")
+
+   def _thread(self, work):
+      """Purpose: run work in the background and show its failures."""
+      def guard():
+         try:
+            work()
+         except Exception as error:
+            self.log(traceback.format_exc())
+            self.ready = False
+            self.pill.show("error", str(error))
+      threading.Thread(target=guard, daemon=True).start()
+
+   # ----- Listening
+   def _listen(self):
+      """Purpose: start everything, then react to speech at any time."""
+      if deskdive_running():
+         raise RuntimeError("Close the other DeskDive window, then reopen")
+      self.agent = choose_agent(self.log, self._speak)
+      self.agent.start()
+      self.speaker = Speaker(self.log)
+      transcriber = Transcriber()
+      self.log(f"speech to text: {transcriber.name}")
+      self.microphone.start()
+      self._thread(self._work)
+      self._thread(self._tick)
+      self.ready = True
+      self.log("ready")
+      segmenter = Segmenter()
+      while not self.closing.is_set():
+         try:
+            block = self.microphone.blocks.get(timeout=0.5)
+         except queue.Empty:
+            continue
+         if self.muted:
+            segmenter.reset()
+            self.hearing = False
+            self.speaker.resume()
+            continue
+         audio = segmenter.push(block)
+         self.hearing = bool(segmenter.active)
+         # ----- Fall silent as soon as the user starts to talk. If the mic
+         # ----- turns out to hear us, wait for the words instead.
+         if segmenter.voiced >= C.BARGE_IN_SECONDS and self.echoes < 2:
+            self.speaker.hold()
+         early = segmenter.peek()
+         if early is not None and self._urgent(transcriber.text(early)):
+            segmenter.reset()
+         if audio is not None:
+            self._heard(transcriber.text(audio))
+         if not segmenter.active:
+            self.speaker.resume()
+      # end while open
+
+   def _is_key_phrase(self, text: str) -> bool:
+      """Purpose: spot phrases that are complete and always for us."""
+      answer = is_yes(text) or plain(text) == "no"
+      return is_stop(text) or is_quit(text) or bool(self.asking) and answer
+
+   def _urgent(self, text: str) -> bool:
+      """Purpose: act on a key phrase without waiting for more words."""
+      known = self._is_key_phrase(text)
+      if known:
+         self._heard(text)
+      return known
+
+   def _heard(self, text: str):
+      """Purpose: send one sentence to where it matters right now."""
+      self.log(f"heard: {text!r}")
+      if not text:
+         return
+      # ----- Our questions end in "yes or no", so a lone "yes" is never
+      # ----- taken for an echo of them
+      if (not self._is_key_phrase(text) and self.speaker.is_echo(
+            plain(text).split(), self.echoes > 0)):
+         self.echoes += 1
+         self.log("  that was my own voice")
+         return
+      self.speaker.hush()
+      if self.asking and (is_yes(text) or is_no(text)):
+         self._answer(is_yes(text))
+      elif is_quit(text):
+         self.quit()
+      elif is_stop(text):
+         self._cancel()
+      elif not self.agent.busy.is_set():
+         self.requests.put(text)
+      elif is_correction(text):
+         # ----- "Open the... no wait" arrives as two sentences
+         self.replaced = True
+         self._cancel()
+         self.requests.put(
+            f"(I just cancelled my request {self.current!r}. Do only what "
+            f"I say next.) {text}")
+      elif self.agent.steer(text):
+         self.log("  passed on mid-job")
+      else:
+         self.requests.put(text)
+
+   def _cancel(self):
+      """Purpose: stop the running request and drop waiting ones."""
+      while not self.requests.empty():
+         self.requests.get_nowait()
+      self._answer(False)
+      self.agent.interrupt()
+
+   def _answer(self, yes: bool):
+      """Purpose: give the open approval question the user's answer."""
+      if self.asking:
+         self.log(f"  approval: {'yes' if yes else 'no'}")
+         approval.write(approval.ANSWER,
+                        {"id": self.asking["id"], "yes": yes})
+
+   # ----- Working
+   def _work(self):
+      """Purpose: run requests one at a time and speak the replies."""
+      while True:
+         text = self.requests.get()
+         if text is None or self.closing.is_set():
+            return
+         self.current = text
+         self.replaced = False
+         begun = time.monotonic()
+         reply = self.agent.ask(text)
+         if self.closing.is_set():
+            return
+         self._requested()
+         if self.replaced:
+            self.log("cancelled for a correction")
+            continue
+         self._speak(reply)
+         # ----- Logged last, so a reader finds everything in place
+         self.log(f"reply after {time.monotonic() - begun:.1f}s: {reply!r}")
+         self.agent.refresh()
+      # end while open
+
+   def _speak(self, reply: str):
+      """Purpose: say a reply unless the speech was not for us."""
+      if not is_ignore(reply):
+         self.last_reply = reply
+         self.speaker.say(reply)
+
+   def _requested(self):
+      """Purpose: do what the agent asked of the app itself."""
+      wanted = approval.read(approval.REQUEST)
+      approval.remove(approval.REQUEST)
+      if "voice" in wanted and self.speaker.use(wanted["voice"]):
+         self.log(f"voice: {wanted['voice']}")
+      if wanted.get("quit"):
+         self._thread(self.quit)
+
+   # ----- Keeping the user informed
+   def _tick(self):
+      """Purpose: five times a second, look after approvals and progress."""
+      said = ""
+      quiet_since = 0.0
+      busy_since = 0.0
+      while not self.closing.is_set():
+         time.sleep(0.2)
+         now = time.monotonic()
+         self._look_for_question()
+         if not self.agent.busy.is_set():
+            busy_since = 0.0
+            self._show()
+            continue
+         if not busy_since:
+            busy_since = quiet_since = now
+            said = ""
+         if self.speaking or self.asking or self.hearing:
+            quiet_since = now
+         elif now - busy_since > C.PROGRESS_FIRST_SECONDS:
+            news = self.agent.progress
+            if news and news != said and not is_ignore(news):
+               said = news
+               self.log(f"progress: {news!r}")
+               self.speaker.say(news)
+            elif now - quiet_since > C.PROGRESS_SILENCE_SECONDS:
+               self.log("progress: still working")
+               self.speaker.say("Still working on it.")
+         # end if there may be news
+         self._show()
+      # end while open
+
+   def _look_for_question(self):
+      """Purpose: read a tool's approval question aloud."""
+      question = approval.read(approval.QUESTION)
+      if question.get("id") != self.asking.get("id"):
+         self.asking = question
+         if question:
+            self.log(f"asking: {question['text']!r}")
+            self.speaker.say(f"{question['text']} Say yes or no.")
+
+   def _show(self):
+      """Purpose: put the most important fact on the pill."""
+      busy = self.agent.busy.is_set()
+      if self.asking:
+         state = ("approve", self.asking["text"])
+      elif self.muted:
+         state = ("muted", "")
+      elif self.hearing:
+         state = ("hearing", "")
+      elif self.agent.reviewing:
+         state = ("confirm", "")
+      elif busy:
+         state = ("thinking", self.agent.progress or self.current)
+      elif self.speaking:
+         state = ("speaking", self.last_reply)
+      else:
+         state = ("listening", self.last_reply or "Just talk")
+      if self.ready and state != self.shown:
+         self.shown = state
+         self.pill.show(*state)
+
+
+if __name__ == "__main__":
+   App().run()
+   sys.exit(0)

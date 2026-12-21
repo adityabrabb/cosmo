@@ -1,0 +1,14 @@
+version = 1
+
+# The AI agent is the brain, so DeskDive's own AI stays off.
+[routing]
+speech = "disabled"
+brain = "disabled"
+decide = "local"
+motor = "direct"
+verify = "os"
+
+[control]
+execution_mode = "standard"
+pacing = "fast"
+action_block_enabled = true

@@ -1,0 +1,184 @@
+"""Purpose: use Claude Code, kept running so replies start fast."""
+import json
+import queue
+import subprocess
+import threading
+import time
+
+import constants as C
+from agent_base import BaseAgent, end_tree, mcp_servers, program
+
+
+class ClaudeAgent(BaseAgent):
+   """Purpose: hold one Claude Code session open for the whole run."""
+
+   NAME = "claude"
+   CONFIRM_RULE = C.CONFIRM_BY_VOICE
+
+   def __init__(self, *args):
+      super().__init__(*args)
+      self.process = None
+      self.lock = threading.Lock()
+      self.unread = 0              # messages Claude has not taken in yet
+      self.open = False            # whether a job can still be steered
+
+   def start(self):
+      """Purpose: launch Claude with only the tools it needs."""
+      # ----- Skipping the user's settings, hooks and skills makes each
+      # ----- start and each turn much faster. It has no file or shell
+      # ----- access.
+      servers = {name: {"command": command[0], "args": command[1:]}
+                 for name, command in mcp_servers().items()}
+      allowed = [f"mcp__{name}" for name in servers] + ["WebSearch"]
+      command = [*program("claude"), "-p",
+                 "--input-format", "stream-json",
+                 "--output-format", "stream-json", "--verbose",
+                 "--replay-user-messages",
+                 "--model", C.MODEL or "sonnet", "--effort", C.EFFORT,
+                 "--strict-mcp-config", "--mcp-config",
+                 json.dumps({"mcpServers": servers}),
+                 "--tools", "WebSearch", "--allowedTools",
+                 ",".join(allowed),
+                 "--setting-sources", "", "--disable-slash-commands",
+                 "--system-prompt", C.RULES + self.CONFIRM_RULE]
+      if self.session_id:
+         command += ["--resume", self.session_id]
+      self.events = queue.Queue()
+      self.process = subprocess.Popen(
+         command, cwd=C.APP_DIR, stdin=subprocess.PIPE,
+         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+         encoding="utf-8", errors="replace",
+         creationflags=subprocess.CREATE_NO_WINDOW)
+      threading.Thread(target=self._read, daemon=True,
+                       args=(self.process, self.events)).start()
+      self.blocked = False
+      self.unread = 0
+
+   def _read(self, process, events):
+      """Purpose: pass Claude's output lines to the waiting request."""
+      for line in process.stdout:
+         try:
+            events.put(json.loads(line))
+         except ValueError:
+            self.log(f"claude: {line.strip()[:300]}")
+      events.put({"type": "closed"})
+
+   def _write(self, message: dict):
+      """Purpose: send one JSON message to Claude."""
+      self.process.stdin.write(json.dumps(message) + "\n")
+      self.process.stdin.flush()
+
+   def refresh(self):
+      """Purpose: replace a paused, closed or overfull session.
+      Called while idle, so the next request does not wait for it. A new
+      DeskDive does nothing until the user's next spoken request.
+      """
+      full = self.context > C.MAX_CONTEXT_TOKENS and not self.reviewing
+      if not (self.blocked or full or self.process.poll() is not None):
+         return
+      self.stop()
+      if full:
+         self.forget()
+      else:
+         self.log("restarting DeskDive, keeping the conversation")
+      self.start()
+
+   def _send(self, text: str):
+      """Purpose: give Claude one message. Call while holding the lock."""
+      self.unread += 1
+      self._write({"type": "user",
+                   "message": {"role": "user", "content": text}})
+
+   def steer(self, text: str) -> bool:
+      """Purpose: pass new speech into the running job."""
+      with self.lock:
+         if self.open:
+            self._send(text)
+         return self.open
+
+   def _turn(self, text: str) -> str:
+      """Purpose: send one message and follow the job to its end."""
+      with self.lock:
+         self.open = True
+         self._send(text)
+      try:
+         return self._follow()
+      finally:
+         self.open = False
+
+   def _follow(self) -> str:
+      """Purpose: read events until everything said has been answered."""
+      remark = ""
+      deadline = time.monotonic() + C.TURN_LIMIT_SECONDS
+      while True:
+         try:
+            event = self.events.get(
+               timeout=max(0.1, deadline - time.monotonic()))
+         except queue.Empty:
+            self.interrupt()
+            self.blocked = True
+            return "That took too long, so I stopped."
+         if event["type"] == "closed":
+            return "Claude stopped unexpectedly. Please say that again."
+         self.session_id = event.get("session_id") or self.session_id
+         self._note(event)
+         if event.get("isReplay"):
+            self.unread -= 1
+         # ----- A remark is progress only if more work follows it
+         kinds = {part.get("type"): part for part in parts_of(event)}
+         if event["type"] == "assistant" and "text" in kinds:
+            remark = kinds["text"]["text"]
+         if "tool_use" in kinds and remark:
+            self.progress = remark
+            remark = ""
+         if event["type"] == "result":
+            if event.get("subtype") != "success":
+               self.log(f"result: {json.dumps(event)[:200]}")
+               # ----- Unread messages would start a job nobody wants now
+               self.blocked = self.blocked or self.unread > 0
+               return "Okay, stopped."
+            reply = event.get("result") or "Done."
+            with self.lock:
+               if self.unread <= 0:
+                  self.open = False
+                  return reply
+            # ----- Something said at the last moment gets its own answer
+            self.on_reply(reply)
+      # end while waiting
+
+   def _note(self, event: dict):
+      """Purpose: record token use, tool calls and tool results."""
+      message = event.get("message") or {}
+      usage = message.get("usage")
+      if usage:
+         self.context = sum(usage.get(key) or 0 for key in (
+            "input_tokens", "cache_read_input_tokens",
+            "cache_creation_input_tokens"))
+      for part in parts_of(event):
+         if part.get("type") == "tool_use":
+            self.note_call(part["name"].split("__")[-1], part["input"])
+         elif part.get("type") == "tool_result":
+            self.note_result(part["content"])
+      # end for each part
+
+   def interrupt(self):
+      """Purpose: cancel the running request."""
+      if self.busy.is_set():
+         self._write({"type": "control_request", "request_id": "stop",
+                      "request": {"subtype": "interrupt"}})
+
+   def stop(self):
+      """Purpose: close Claude, which also closes its own DeskDive."""
+      if not self.process:
+         return
+      try:
+         self.process.stdin.close()
+         self.process.wait(C.EXIT_LIMIT_SECONDS)
+      except (OSError, subprocess.TimeoutExpired):
+         end_tree(self.process)
+
+
+def parts_of(event: dict) -> list:
+   """Purpose: return the content parts of one event."""
+   content = (event.get("message") or {}).get("content")
+   return content if isinstance(content, list) else []

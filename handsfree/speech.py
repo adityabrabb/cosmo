@@ -1,0 +1,187 @@
+"""Purpose: hear the user: microphone, speech to text, key phrases."""
+import collections
+import os
+import queue
+import re
+from pathlib import Path
+
+import numpy as np
+
+import constants as C
+
+
+class Segmenter:
+   """Purpose: cut a stream of audio blocks into whole sentences."""
+
+   def __init__(self):
+      blocks = round(C.PREROLL_SECONDS/C.BLOCK_SECONDS)
+      self.recent = collections.deque(maxlen=blocks)
+      self.reset()
+
+   def reset(self):
+      """Purpose: forget any half-heard sentence."""
+      self.recent.clear()
+      self.active = []
+      self.voiced = 0.0
+      self.silence = 0.0
+
+   def push(self, block: np.ndarray):
+      """Purpose: add one block; return a finished sentence or None."""
+      loud = float(np.sqrt(np.mean(block.astype(np.float64)**2)))
+      is_speech = loud >= C.SPEECH_RMS
+      if not self.active:
+         self.recent.append(block)
+         if not is_speech:
+            return None
+         # ----- Start from the pre-roll so the first sound is not cut
+         self.active = list(self.recent)
+      else:
+         self.active.append(block)
+
+      if is_speech:
+         self.voiced += C.BLOCK_SECONDS
+         self.silence = 0.0
+      else:
+         self.silence += C.BLOCK_SECONDS
+
+      too_long = len(self.active)*C.BLOCK_SECONDS >= C.MAX_SPEECH_SECONDS
+      if self.silence < C.END_SILENCE_SECONDS and not too_long:
+         return None
+      audio = np.concatenate(self.active)
+      was_speech = self.voiced >= C.MIN_VOICED_SECONDS
+      self.reset()
+      return audio if was_speech else None
+
+
+   def peek(self):
+      """Purpose: return a short sentence early, after a brief pause.
+      Lets "stop" and "yes" act without waiting for the full silence.
+      """
+      brief = C.MIN_VOICED_SECONDS <= self.voiced <= C.PEEK_VOICED_SECONDS
+      # ----- True for exactly one block of each pause
+      pause = round(self.silence/C.BLOCK_SECONDS)
+      just_paused = pause == round(C.PEEK_SILENCE_SECONDS/C.BLOCK_SECONDS)
+      if self.active and brief and just_paused:
+         return np.concatenate(self.active)
+      return None
+
+
+class Microphone:
+   """Purpose: stream the Windows default microphone into a queue."""
+
+   def __init__(self):
+      self.blocks = queue.Queue()
+      self.stream = None
+
+   def start(self):
+      """Purpose: open the microphone. Side effect: starts recording."""
+      import sounddevice
+      settings = sounddevice.WasapiSettings(auto_convert=True)
+      api = next(a for a in sounddevice.query_hostapis()
+                 if "WASAPI" in a["name"])
+      self.stream = sounddevice.InputStream(
+         samplerate=C.SAMPLE_RATE, channels=1, dtype="int16",
+         blocksize=round(C.SAMPLE_RATE*C.BLOCK_SECONDS),
+         device=api["default_input_device"], extra_settings=settings,
+         callback=lambda data, *_: self.blocks.put(data[:, 0].copy()))
+      self.stream.start()
+
+   def stop(self):
+      """Purpose: release the microphone."""
+      if self.stream:
+         self.stream.close()
+
+
+class Transcriber:
+   """Purpose: turn audio into text on this computer with Whisper."""
+
+   def __init__(self):
+      add_cuda_folders()
+      from ctranslate2 import get_cuda_device_count
+      from faster_whisper import WhisperModel
+      self.model = None
+      for device, precision, size in C.WHISPER_CHOICES:
+         if device == "cuda" and not get_cuda_device_count():
+            continue             # do not download the large model for nothing
+         try:
+            self.model = open_model(WhisperModel, size, device, precision)
+            # ----- A missing GPU library only shows up on first use, and
+            # ----- the silence filter would skip that use, so it is off
+            parts, _ = self.model.transcribe(
+               np.zeros(C.SAMPLE_RATE, dtype=np.float32),
+               language=C.LANGUAGE, vad_filter=False)
+            list(parts)
+            self.name = f"{size} on {device}"
+            return
+         except Exception as error:
+            last_error = error
+      # end for each Whisper choice
+      raise RuntimeError(f"Speech to text failed: {last_error}")
+
+   def text(self, audio: np.ndarray) -> str:
+      """Purpose: return the words in the audio, or an empty string."""
+      samples = audio.astype(np.float32)/32768.0
+      parts, _ = self.model.transcribe(
+         samples, language=C.LANGUAGE, beam_size=3, vad_filter=True,
+         condition_on_previous_text=False)
+      return " ".join(p.text.strip() for p in parts
+                      if p.no_speech_prob < C.MAX_NO_SPEECH).strip()
+
+
+def open_model(model_class, size: str, device: str, precision: str):
+   """Purpose: open a stored model without internet; else download it."""
+   try:
+      return model_class(size, device=device, compute_type=precision,
+                         local_files_only=True)
+   except FileNotFoundError:
+      return model_class(size, device=device, compute_type=precision)
+
+
+def add_cuda_folders():
+   """Purpose: let Whisper find the GPU libraries installed by pip.
+   Side effect: extends this process's library path.
+   """
+   try:
+      import nvidia
+   except ImportError:
+      return
+   for root in nvidia.__path__:
+      for name in ("cublas", "cudnn"):
+         folder = Path(root)/name/"bin"
+         if folder.is_dir():
+            os.add_dll_directory(str(folder))
+            os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ['PATH']}"
+   # end for each nvidia folder
+
+
+def is_stop(text: str) -> bool:
+   """Purpose: tell whether the user only said a stop word."""
+   return plain(text) in C.STOP_WORDS
+
+
+def is_yes(text: str) -> bool:
+   """Purpose: tell whether the user clearly agreed, and only that."""
+   return plain(text) in C.YES_WORDS
+
+
+def is_no(text: str) -> bool:
+   """Purpose: tell whether the user refused."""
+   return is_stop(text) or (plain(text) + " ").startswith(
+      tuple(f"{word} " for word in C.NO_WORDS))
+
+
+def is_quit(text: str) -> bool:
+   """Purpose: tell whether the user told the assistant itself to close."""
+   return bool(C.QUIT_PHRASE.fullmatch(plain(text)))
+
+
+def is_correction(text: str) -> bool:
+   """Purpose: tell whether the user is changing their last request."""
+   return (plain(text) + " ").startswith(
+      tuple(f"{word} " for word in C.CORRECTIONS))
+
+
+def plain(text: str) -> str:
+   """Purpose: keep only lower-case letters and single spaces."""
+   text = re.sub("['\u2019]", "", text.lower())
+   return " ".join(re.sub(r"[^a-z ]", " ", text).split())

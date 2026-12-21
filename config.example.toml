@@ -1,0 +1,36 @@
+# Copy to config.toml and change what you like. Every line is optional.
+
+# Which AI answers: "auto", "claude", "codex", "opencode", "local" (offline,
+# through Ollama) or "custom".
+# "auto" uses the first one installed, in that order.
+agent = "auto"
+
+# Model name as that agent spells it. Leave out for its default
+# (Claude Code uses "sonnet").
+# model = "sonnet"
+
+# Ollama model for offline use. Leave out for the smallest suitable one.
+# local_model = "qwen3.5:2b"
+
+# Any other command-line agent. {prompt} is replaced by the request; without
+# it, the request goes to standard input. What it prints is spoken.
+# custom_command = ["my-agent", "run", "{prompt}"]
+
+# "default", "chrome", "edge", "firefox" or "brave"
+browser = "default"
+
+# How it sounds. Offline: heart, bella, michael, fenrir, george, isabella.
+# Online (reply text goes to Microsoft): ava, andrew, brian, emma, jenny,
+# aria, michelle, libby, ryan, sonia, natasha, emily, molly, neerja, prabhat.
+voice = "heart"
+voice_speed = 1.05
+voice_volume = 1.0
+
+# Language you speak, as a two-letter code.
+language = "en"
+
+# Seconds of silence that end a sentence. Raise it if you get cut off.
+pause_seconds = 0.7
+
+# Lower it if quiet speech is missed, raise it if noise is picked up.
+mic_threshold = 250
