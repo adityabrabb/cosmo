@@ -41,6 +41,14 @@ PREROLL_SECONDS = 0.4        # keeps the first syllable
 END_SILENCE_SECONDS = _user.get("pause_seconds", 0.7)
 MIN_VOICED_SECONDS = 0.25    # shorter sounds are clicks and coughs
 MAX_SPEECH_SECONDS = 25.0
+# ----- A room with a video or people talking: speech must rise above its
+# ----- usual loudness, and only the name or "stop" interrupts a reply
+ROOM_SECONDS = 10.0
+ROOM_PERCENTILE = 40
+NOISY_SHARE = 0.5            # loud for half of that time is a noisy room
+ABOVE_ROOM = 1.5
+MAX_SPEECH_RMS = 2500        # never demand more than this
+NOISY_SPEECH_SECONDS = 8.0   # do not wait for silence that never comes
 PEEK_SILENCE_SECONDS = 0.3   # check for "stop" or "yes" this early
 PEEK_VOICED_SECONDS = 1.6    # ...if this little was said
 BARGE_IN_SECONDS = 0.4       # this much sound pauses the reply
@@ -110,6 +118,10 @@ STANDBY_PHRASE = re.compile(
    r"(?: \w+)?|(?:please |just |go on )?(?:stand ?by|go quiet)"
    r"(?: \w+)?")
 GREETINGS = {"hey", "hi", "hello", "ok", "okay", "yo", "oi", "so"}
+# ----- Put before a request in a noisy room, so the agent knows
+CALLED = ("(I called you by name, so this is for you. A video may be mixed "
+          "in, and words may be misheard.) ")
+NAME_CONFIDENCE = -0.65      # a lone name: clear ones score above -0.5
 NAME_LIKENESS = 0.8          # accepts "Kosmo" and "Cosmos"
 
 # ----- Spoken progress during long jobs

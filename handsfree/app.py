@@ -33,6 +33,8 @@ class App:
       self.ready = False
       self.muted = False
       self.standby = False      # waiting for its name
+      self.noisy = False        # a video or people are talking
+      self.called = False       # by name, so it owes an answer
       self.hearing = False
       self.echoes = 0           # times this mic heard our own voice
       self.requests = queue.Queue()
@@ -136,14 +138,14 @@ class App:
          # ----- turns out to hear us, wait for the words instead.
          if not segmenter.active:
             noise = False
+         self.noisy = segmenter.noisy
          if (segmenter.voiced >= C.BARGE_IN_SECONDS and self.echoes < 2
-             and not noise):
+             and not noise and not self.noisy):
             self.speaker.hold()
          if (self.speaking and not noise
              and segmenter.voiced >= C.NOISE_CHECK_SECONDS):
-            words = plain(transcriber.text(
-               np.concatenate(segmenter.active))).split()
-            if words and not self.speaker.is_echo(words, True):
+            text = transcriber.text(np.concatenate(segmenter.active))
+            if text and self._interrupts(text):
                self.speaker.hush()
             else:
                # ----- A fan or its own voice must not keep it silent
@@ -154,7 +156,7 @@ class App:
             segmenter.reset()
          if audio is not None:
             self._heard(transcriber.text(
-               audio, C.NAME if self.standby else None))
+               audio, C.NAME if self.standby or self.noisy else None))
          if not segmenter.active:
             self.speaker.resume()
       # end while open
@@ -164,9 +166,19 @@ class App:
       answer = is_yes(text) or plain(text) == "no"
       return is_stop(text) or is_quit(text) or bool(self.asking) and answer
 
+   def _interrupts(self, text: str) -> bool:
+      """Purpose: tell whether these words should silence the reply.
+      Over a video or a crowd, only its name or a key phrase does.
+      """
+      if (after_name(text, self.noisy) is not None
+            or self._is_key_phrase(text)):
+         return True
+      return not self.noisy and not self.speaker.is_echo(
+         plain(text).split(), True)
+
    def _urgent(self, text: str) -> bool:
       """Purpose: act on a key phrase without waiting for more words."""
-      known = self._is_key_phrase(after_name(text) or text)
+      known = self._is_key_phrase(after_name(text, self.noisy) or text)
       if known:
          self._heard(text)
       return known
@@ -185,9 +197,12 @@ class App:
          self.echoes += 1
          self.log("  that was my own voice")
          return
-      self.speaker.hush()
-      called = after_name(text)
+      if self._interrupts(text):
+         self.speaker.hush()
+      called = after_name(text, self.noisy)
       text = called or text      # "Cosmo, stop" means "stop"
+      self.called = bool(called)
+      request = C.CALLED + text if called and self.noisy else text
       if self.asking and (is_yes(text) or is_no(text)):
          self._answer(is_yes(text))
       elif is_quit(text):
@@ -202,7 +217,7 @@ class App:
       elif is_stop(text):
          self._cancel()
       elif not self.agent.busy.is_set():
-         self.requests.put(text)
+         self.requests.put(request)
       elif is_correction(text):
          # ----- "Open the... no wait" arrives as two sentences
          self.replaced = True
@@ -210,23 +225,21 @@ class App:
          self.requests.put(
             f"(I just cancelled my request {self.current!r}. Do only what "
             f"I say next.) {text}")
-      elif self.agent.steer(text):
+      elif self.agent.steer(request):
          self.log("  passed on mid-job")
       else:
-         self.requests.put(text)
+         self.requests.put(request)
 
    def _if_called(self, text: str) -> str:
       """Purpose: on standby, react to the name and to nothing else.
       What was said is not logged or passed on.
       """
-      rest = after_name(text)
+      rest = after_name(text, self.noisy)
       if rest is None or is_standby(text):
          return ""
       self.standby = False
       self.log("called by name")
-      if not rest:
-         self.speaker.say("Yes?")
-      return rest
+      return text
 
    def _cancel(self):
       """Purpose: stop the running request and drop waiting ones."""
@@ -267,6 +280,10 @@ class App:
 
    def _speak(self, reply: str):
       """Purpose: say a reply unless the speech was not for us."""
+      if is_ignore(reply) and self.called:
+         reply = "Sorry, I didn't catch that."
+         self.log("  called, but not understood")
+      self.called = False
       if not is_ignore(reply):
          self.last_reply = reply
          self.speaker.say(reply)

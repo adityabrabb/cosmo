@@ -81,7 +81,9 @@ class LocalAgent(BaseAgent):
       history makes a small model slower and repeat old actions.
       """
       self.stopped = False
-      if not self._for_me(text):
+      called = text.startswith(C.CALLED)
+      text = text.removeprefix(C.CALLED)
+      if not called and not self._for_me(text):
          return C.IGNORE_TOKEN
       short = len(text.split()) <= C.REFERS_WORDS
       if not (short and C.REFERS_BACK.search(text)):

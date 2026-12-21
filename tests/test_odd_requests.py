@@ -75,6 +75,16 @@ class Session:
    def __init__(self, app: App, clips: dict):
       self.app = app
       self.clips = clips
+      self.room = np.zeros(round(C.SAMPLE_RATE*C.BLOCK_SECONDS), np.int16)
+      self.is_quiet = True
+      threading.Thread(target=self._quiet, daemon=True).start()
+
+   def _quiet(self):
+      """Purpose: stream silence between sentences, like a real room."""
+      while True:
+         time.sleep(C.BLOCK_SECONDS)
+         if self.is_quiet and self.app.microphone.blocks.empty():
+            self.app.microphone.blocks.put(self.room)
 
    def play(self, audio: np.ndarray):
       """Purpose: feed audio in as if it came from the microphone."""

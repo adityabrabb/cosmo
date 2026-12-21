@@ -38,6 +38,7 @@ SPEECH = {
            "holiday, then for resume, one at a time, and tell me which had "
            "the most.",
    "voice": "Change your voice to Joe.",
+   "chrome": f"Hey {C.NAME}, open Chrome.",
    "leave": "I'm not talking to you.",
    "chat": "What is seven times six? Open my downloads folder.",
    "name": f"{C.NAME}.",
@@ -60,6 +61,11 @@ def cut_internet():
 
    socket.create_connection = local_only(connect)
    socket.getaddrinfo = local_only(look_up)
+
+
+VIDEO = ("Today I brought you a platform where people are earning money.",
+         "Finish the whole task and the reward arrives within a day.",
+         "Do not forget to share this with a friend who needs it.")
 
 
 def log_size() -> int:
@@ -162,6 +168,49 @@ def approving(app: App, clips: dict, play, banana: Path):
       until(lambda: not app.speaking, 20)
 
 
+def over_a_video(app: App, clips: dict, session: Session):
+   """Purpose: speak, and be called, while a video talks in the room."""
+   size = round(C.SAMPLE_RATE*C.BLOCK_SECONDS)
+   video = clips["video"].astype(float)
+   video = np.tile(video/np.sqrt(np.mean(video**2))*2000, 12)
+   spot = 0
+
+   def room(seconds: float, extra=None):
+      """Purpose: stream the video, and the user over it, in real time."""
+      nonlocal spot
+      for i in range(round(seconds/C.BLOCK_SECONDS)):
+         block = video[spot:spot + size].copy()
+         spot += size
+         if extra is not None and (i + 1)*size <= len(extra):
+            block += extra[i*size:(i + 1)*size]
+         app.microphone.blocks.put(
+            np.clip(block, -32768, 32767).astype(np.int16))
+         time.sleep(C.BLOCK_SECONDS)
+
+   session.is_quiet = False
+   room(12)
+   start = log_size()
+   app.speaker.say("I closed all five windows, and your sound is on.")
+   room(9)
+   text = C.LOG_FILE.read_text(encoding="utf-8")[start:]
+   check("a talking video does not cut its reply off", "spoke after" in text
+         and "cut off" not in text, text)
+   user = clips["chrome"].astype(float)
+   start = log_size()
+   room(6, user/np.sqrt(np.mean(user**2))*6000)
+   # ----- The video goes on, as a real microphone does
+   for _ in range(10):
+      room(1.5)
+      text = C.LOG_FILE.read_text(encoding="utf-8")[start:]
+      if re.search(r"open_app .*\n|not understood", text):
+         break
+   check("it answers its name over the video",
+         bool(re.search("open_app.*chrome|not understood", text, re.I)), text)
+   until(lambda: not app.speaking, 15)
+   session.is_quiet = True
+   time.sleep(12)
+
+
 def standing_by(app: App, clips: dict, play):
    """Purpose: tell it to stay out, then call it back by name."""
    start = log_size()
@@ -202,6 +251,8 @@ def main() -> int:
       clips = {key: spoken(text.replace("'", "''"), "David", 0,
                            Path(folder)/f"{key}.wav")
                for key, text in SPEECH.items()}
+      clips["video"] = np.concatenate([
+         spoken(line, "Zira", 1, Path(folder)/"video.wav") for line in VIDEO])
    if C.AGENT == "local":
       cut_internet()
    before = set(windows())
@@ -210,7 +261,8 @@ def main() -> int:
    voice.load_voice = lambda name, log: real(C.DEFAULT_VOICE, log)
    app = App()
    app.microphone.start = lambda: None
-   play = Session(app, clips).play
+   session = Session(app, clips)
+   play = session.play
 
    def drive():
       try:
@@ -218,7 +270,14 @@ def main() -> int:
          talking(app, clips, play)
          working(app, clips, play)
          approving(app, clips, play, banana)
+         start = log_size()
+         play(clips["chrome"])
+         text = wait_log(r"reply after .*\n", start)
+         check("'Hey Cosmo, open Chrome' opens Chrome", bool(re.search(
+            "open_app.*chrome", text, re.I)), text[-160:])
+         until(lambda: not app.speaking, 15)
          standing_by(app, clips, play)
+         over_a_video(app, clips, session)
          start = log_size()
          play(clips["voice"])
          text = wait_log(r"reply after .*\n", start)

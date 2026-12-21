@@ -117,7 +117,10 @@ class Speaker:
       """Purpose: play one line."""
       self._load()
       if self.engine and not self.cancelled.is_set():
+         begun = time.monotonic()
          self._play(speech(self.engine, text))
+         how = "was cut off" if self.cancelled.is_set() else "spoke"
+         self.log(f"{how} after {time.monotonic() - begun:.1f}s")
 
    def _play(self, chunks):
       """Purpose: play audio as it arrives; stop or hold on request."""

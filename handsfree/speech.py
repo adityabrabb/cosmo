@@ -17,6 +17,10 @@ class Segmenter:
    def __init__(self):
       blocks = round(C.PREROLL_SECONDS/C.BLOCK_SECONDS)
       self.recent = collections.deque(maxlen=blocks)
+      self.levels = collections.deque(
+         maxlen=round(C.ROOM_SECONDS/C.BLOCK_SECONDS))
+      self.room = 0.0            # its usual loudness
+      self.noisy = False         # a video, music or other people
       self.reset()
 
    def reset(self):
@@ -29,7 +33,13 @@ class Segmenter:
    def push(self, block: np.ndarray):
       """Purpose: add one block; return a finished sentence or None."""
       loud = float(np.sqrt(np.mean(block.astype(np.float64)**2)))
-      is_speech = loud >= C.SPEECH_RMS
+      self.levels.append(loud)
+      if len(self.levels) == self.levels.maxlen:
+         levels = np.array(self.levels)
+         self.room = float(np.percentile(levels, C.ROOM_PERCENTILE))
+         self.noisy = np.mean(levels >= C.SPEECH_RMS) >= C.NOISY_SHARE
+      is_speech = loud >= max(C.SPEECH_RMS, min(self.room*C.ABOVE_ROOM,
+                                                C.MAX_SPEECH_RMS))
       if not self.active:
          self.recent.append(block)
          if not is_speech:
@@ -45,7 +55,8 @@ class Segmenter:
       else:
          self.silence += C.BLOCK_SECONDS
 
-      too_long = len(self.active)*C.BLOCK_SECONDS >= C.MAX_SPEECH_SECONDS
+      limit = C.NOISY_SPEECH_SECONDS if self.noisy else C.MAX_SPEECH_SECONDS
+      too_long = len(self.active)*C.BLOCK_SECONDS >= limit
       if self.silence < C.END_SILENCE_SECONDS and not too_long:
          return None
       audio = np.concatenate(self.active)
@@ -130,11 +141,23 @@ class Transcriber:
          samples, language=C.LANGUAGE, beam_size=3, vad_filter=True,
          condition_on_previous_text=False, hotwords=hint)
       kept = []
+      called = False
       for part in parts:
          words = part.text.strip()
          limit = C.MAX_DOUBT_STOP if is_stop(words) else C.MAX_NO_SPEECH
+         # ----- Being called counts however noisy it is, and so does the
+         # ----- request that follows. A lone name must be clear, though:
+         # ----- far-off chatter can sound like one
+         called = called or (len(words.split()) > 1 and
+                             after_name(words, bool(hint)) is not None)
+         if called:
+            kept.append(words)
+            continue
+         sure = C.MIN_CONFIDENCE
+         if after_name(words) == "":
+            limit, sure = C.MAX_DOUBT_STOP, C.NAME_CONFIDENCE
          if (part.no_speech_prob > limit
-               or part.avg_logprob < C.MIN_CONFIDENCE
+               or part.avg_logprob < sure
                or plain(words) in C.INVENTED):
             self.log(f"not clear speech: {words!r} (doubt "
                      f"{part.no_speech_prob:.2f}, "
@@ -201,12 +224,19 @@ def is_standby(text: str) -> bool:
       re.search(r"\b(not|wasnt|werent)\b", words))
 
 
-def after_name(text: str):
+def after_name(text: str, anywhere=False):
    """Purpose: return what follows the assistant's name.
    Returns None if it was not called: the name must open or end the
    sentence, so that talk about someone called Cosmo does not count.
+   With anywhere, it may also be in the middle, mixed into a video.
    """
    words = text.split()
+   # ----- "...and that is it. Hey Cosmo, open Chrome", over a video
+   for i in range(len(words) - 1, 0, -1):
+      if like_name(words[i]) and (
+            anywhere and i < len(words) - 1
+            or plain(words[i - 1]) in C.GREETINGS):
+         return " ".join(words[i + 1:])
    greeting = 0
    while greeting < len(words) and plain(words[greeting]) in C.GREETINGS:
       greeting += 1
