@@ -15,6 +15,7 @@ from pc_system import tap, user32
 from screen_text import DOCUMENT, EDIT, Box, program_in_front
 
 KEY_ENTER = 0x0D
+KEY_BACKSPACE = 0x08
 KEY_UP, UNICODE = 2, 4
 KEYBOARD = 1
 # ----- Claude Code's message box: a "❯" line right between two borders.
@@ -54,12 +55,15 @@ def send_message(text: str, to: str) -> str:
           and time.monotonic() < deadline):
       time.sleep(0.1)
    before = written(program)
-   if before.strip():
-      raise ValueError("the box already holds text, so nothing was typed; "
-                       "ask the user what to do with it")
    if program in C.TERMINALS and not text[0].isalnum():
       raise ValueError("such a message would be a command; not typed")
-   type_text(text)
+   typed = 0
+   if before.strip():
+      if program not in C.TERMINALS or not is_suggestion(before, text[0]):
+         raise ValueError("the box already holds text, so it was left alone; "
+                          "ask the user what to do with it")
+      typed = 1
+   type_text(text[typed:])
    deadline = time.monotonic() + C.TYPED_SECONDS
    while not same(written(program), text):
       if time.monotonic() > deadline:
@@ -75,6 +79,23 @@ def send_message(text: str, to: str) -> str:
       raise RuntimeError("the window changed, so the message was not sent")
    tap(KEY_ENTER)
    return f"Pressed Enter on the message to {to}, in {title}"
+
+
+def is_suggestion(before: str, letter: str) -> bool:
+   """Purpose: tell an agent's greyed suggestion from the user's draft.
+   They read the same, but only a suggestion goes away when one types.
+   Side effect: the letter stays if it was one, and is removed if not.
+   """
+   type_text(letter)
+   deadline = time.monotonic() + C.TYPED_SECONDS
+   shown = before
+   while same(shown, before) and time.monotonic() < deadline:
+      time.sleep(0.05)
+      shown = written(program_in_front())
+   if same(shown, letter):
+      return True
+   tap(KEY_BACKSPACE)
+   return False
 
 
 def needs_yes(text: str, title: str, program: str) -> bool:

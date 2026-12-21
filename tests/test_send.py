@@ -81,6 +81,37 @@ def which_box():
       check(f"box: {name}", text == wanted, text)
 
 
+def suggestion_or_draft():
+   """Purpose: a greyed suggestion is typed over; a draft is kept."""
+   real = (pc_send.type_text, pc_send.tap, pc_send.written, pc_send.Box,
+           pc_send.program_in_front)
+   for name, draft in (("suggestion", ""), ("draft", "restart it")):
+      box = {"text": draft, "sent": []}
+
+      def press(key: int):
+         if key == pc_send.KEY_BACKSPACE:
+            box["text"] = box["text"][:-1]
+         else:
+            box["sent"].append(box["text"])
+
+      pc_send.type_text = lambda text: box.update(text=box["text"] + text)
+      pc_send.tap = press
+      pc_send.written = lambda program: box["text"] or "restart it"
+      pc_send.program_in_front = lambda: "windowsterminal.exe"
+      approval.clear()
+      approval.note_heard("Type tldr and send it.")
+      try:
+         pc_send.send_message("tldr", "Claude Code")
+      except ValueError:
+         pass
+      check(f"an agent box with a {name}",
+            box == ({"text": "restart it", "sent": []} if draft
+                    else {"text": "tldr", "sent": ["tldr"]}), box)
+   (pc_send.type_text, pc_send.tap, pc_send.written, pc_send.Box,
+    pc_send.program_in_front) = real
+   approval.clear()
+
+
 def answering(yes: bool, asked: list, over: threading.Event):
    """Purpose: play the voice app: answer the next spoken question."""
    def wait():
@@ -170,6 +201,7 @@ def main() -> int:
    """Purpose: run the checks."""
    what_was_said()
    which_box()
+   suggestion_or_draft()
    if "--windows" in sys.argv:
       with tempfile.TemporaryDirectory() as folder:
          in_windows(Path(folder))
