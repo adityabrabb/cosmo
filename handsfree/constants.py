@@ -49,8 +49,8 @@ NOISY_SHARE = 0.5            # loud for half of that time is a noisy room
 ABOVE_ROOM = 1.5
 MAX_SPEECH_RMS = 2500        # never demand more than this
 NOISY_SPEECH_SECONDS = 8.0   # do not wait for silence that never comes
-PEEK_SILENCE_SECONDS = 0.3   # check for "stop" or "yes" this early
-PEEK_VOICED_SECONDS = 1.6    # ...if this little was said
+PEEK_SILENCE_SECONDS = 0.3   # start to transcribe this early in a pause
+PEEK_VOICED_SECONDS = 1.6    # act on "stop" or "yes" at once if so short
 BARGE_IN_SECONDS = 0.4       # this much sound pauses the reply
 NOISE_CHECK_SECONDS = 1.0    # then it carries on if that was no speech
 
@@ -79,6 +79,8 @@ VOICE = str(_user.get("voice", DEFAULT_VOICE)).lower()
 VOICE_SPEED = _user.get("voice_speed", 1.0)
 VOICE_VOLUME = _user.get("voice_volume", 1.0)   # 0 to 1
 VOICE_RATE = 22050           # samples per second
+VOICE_THREADS = 4
+CLAUSE_LETTERS = 25          # speak in pieces of at least this length
 # ----- Loud speakers leak into the microphone. Measured on a laptop: nothing
 # ----- at 40% volume, bursts of 340 at 60%, 820 at 80% and 2500 at 100%
 VOICE_MAX_DB = -5.5          # as loud as 70% volume, even at 100%
@@ -321,20 +323,26 @@ APP_SECONDS = 6
 PAGE_SECONDS = 5
 CLOSE_SECONDS = 1.5
 
-# ----- Floating pill: state -> (label, colour)
-PILL_WIDTH = 460
-PILL_HEIGHT = 64
-PILL_BOTTOM_GAP = 70         # clears the taskbar
+# ----- Bloo Dango on the desktop (pill.py), in pixels of a 100% screen
+BUDDY_SIZE = (284, 84)
+BUDDY_LEFT = 196             # he sits right of his speech bubble
+BUDDY_ZOOM = 0.21            # his stored drawing to pixels
+BUBBLE_ZOOM = 0.5
+BUBBLE_TOP = 6
+BUDDY_GAP = (14, 54)         # to the screen's right edge and bottom
+BUBBLE_DETAIL = (14, 33, 192, 68)        # left, top, right, bottom
+BUBBLE_LETTERS = 58          # what fits on its two lines
+BUBBLE_TAG = (100, 13, 178, 31)
+BUBBLE_CLOSE = (176, 10, 200, 32)
+BUBBLE_FONTS = (("Segoe UI Semibold", 12, 600), ("Segoe UI", 10, 600))
+# ----- He is quiet: the bubble opens for this many seconds in these states,
+# ----- and in any state while the mouse is on him
+BUBBLE_SECONDS = {"starting": 60, "thinking": 3, "approve": 600,
+                  "confirm": 600, "error": 3600}
+HOVER_SECONDS = 1.0          # stays open this long after the mouse leaves
+BUDDY_NAVY = (10, 26, 58)
+BUDDY_GREY = (74, 92, 130)
+BUDDY_WHITE_TEXT = {"approve", "error"}
+BUDDY_BEATS = {"thinking": 0.22, "speaking": 0.15, "standby": 1.1}
+BUDDY_FULL_RMS = 4000        # this loud fills his belly
 POLL_MS = 50
-STATES = {
-   "starting": ("Starting...", "#8a8f98"),
-   "listening": ("Listening", "#2ecc71"),
-   "hearing": ("Hearing you...", "#3498db"),
-   "thinking": ("Working... say stop to cancel", "#f39c12"),
-   "standby": ("Standing by", "#7f8c8d"),
-   "approve": ("Say yes or no", "#f1c40f"),
-   "confirm": ("Press Ctrl+Enter to allow", "#f1c40f"),
-   "speaking": ("Speaking", "#9b59b6"),
-   "muted": ("Muted, click to unmute", "#8a8f98"),
-   "error": ("Problem", "#e74c3c"),
-}

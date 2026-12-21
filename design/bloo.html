@@ -1,0 +1,37 @@
+<!doctype html><meta charset=utf-8>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=block" rel=stylesheet>
+<style>*{margin:0}body{background:transparent}svg{display:block}</style><div id=x></div>
+<script>
+// Purpose: the drawings of Bloo Dango; bake.py turns them into bloo.npz
+const rc='stroke-linecap=round stroke-linejoin=round';
+const I="#0a1a3a",ICE="#aadcff",CY="#5fe3ff",PL="#7db8ff",RED="#ff4a3d";
+function dragon(s,o={}){
+ const up={hearing:1.55,speaking:1.2,asks:1.25,standby:.6}[s]||1, lean={hearing:9,asks:-6,standby:4}[s]||0;
+ const lvl=o.level??{listening:.3,hearing:.85,working:.5,speaking:.62,asks:.4,standby:.12,muted:0}[s];
+ const plate=(x,y,w,h,r)=>`<path d="M${-w} 6 Q${-w*.5} ${-h*.5} 0 ${-h*up} Q${w*.7} ${-h*.5} ${w} 6Z" transform="translate(${x} ${y}) rotate(${r})" fill="${PL}" stroke="${I}" stroke-width=5 ${rc} />`;
+ const eye=(x,k=1)=>`<g transform="translate(${x} -8)"><ellipse rx=${14.5*k} ry=${16.5*k} fill="${I}"/><circle cx=-4.5 cy=-6 r=5 fill="#fff"/><circle cx=5 cy=6 r=2.4 fill="${CY}"/></g>`;
+ const shut=`<path d="M-34 -6 H-7 M7 -6 H34" stroke="${I}" stroke-width=6 ${rc} />`;
+ const eyes=o.blink?shut:{listening:eye(-20)+eye(20),hearing:eye(-20,1.15)+eye(21,1.15),working:`<g transform="translate(0 5)"><path d="M-35 -10 A15 15 0 0 0 -6 -10Z M6 -10 A15 15 0 0 0 35 -10Z" fill="${I}"/><circle cx=-17 cy=-5 r=3 fill="#fff"/><circle cx=24 cy=-5 r=3 fill="#fff"/></g><path d="M-36 -8 L-6 -3 M36 -8 L6 -3" stroke="${I}" stroke-width=5 ${rc} />`,speaking:`<path d="M-34 -4 Q-20 -24 -7 -4 M7 -4 Q20 -24 34 -4" fill=none stroke="${I}" stroke-width=6.5 ${rc} />`,asks:eye(-20,.85)+eye(21,1.15)+`<path d="M7 -33 Q22 -42 36 -31" fill=none stroke="${I}" stroke-width=5 ${rc} />`,standby:`<path d="M-34 -8 Q-20 6 -7 -8 M7 -8 Q20 6 34 -8" fill=none stroke="${I}" stroke-width=6 ${rc} />`,muted:`<g><circle cx=-20 cy=-8 r=15 fill="${I}"/><circle cx=20 cy=-8 r=15 fill="${I}"/><circle cx=-16 cy=-12 r=5 fill="#fff"/><circle cx=24 cy=-12 r=5 fill="#fff"/></g>`}[s];
+ const mouth=o.shut?`<path d="M-15 15 Q0 26 15 15" fill=none stroke="${I}" stroke-width=5 ${rc} /><path d="M-9 18.5 L-5 27 L0 21.5Z" fill="#fff" stroke="${I}" stroke-width=2.5 ${rc} />`:{speaking:`<path d="M-19 12 Q0 20 19 12 Q17 40 0 40 Q-17 40 -19 12Z" fill="#7a0f24" stroke="${I}" stroke-width=4.5 ${rc} /><path d="M-13 14.5 L-8 24 L-3 16.6Z" fill="#fff"/><path d="M-9 34 Q0 26 9 34 Q5 40 0 40 Q-5 40 -9 34Z" fill="${RED}"/>`,hearing:`<ellipse cy=20 rx=6 ry=7 fill="#7a0f24" stroke="${I}" stroke-width=4 />`,muted:`<path d="M-9 19 L-4 15 L1 19 L6 15 L11 19" fill=none stroke="${I}" stroke-width=4.5 ${rc} />`,asks:`<path d="M-8 19 Q2 14 10 19" fill=none stroke="${I}" stroke-width=4.5 ${rc} /><path d="M-6 18.5 L-2.5 27 L1 17Z" fill="#fff" stroke="${I}" stroke-width=2.5 ${rc} />`}[s]||`<path d="M-12 14 Q0 25 12 14" fill=none stroke="${I}" stroke-width=4.5 ${rc} /><path d="M-8 18 L-4.5 27 L0 20Z" fill="#fff" stroke="${I}" stroke-width=2.5 ${rc} />`;
+ const arm=(x,y,r)=>`<ellipse cx=${x} cy=${y} rx=10 ry=14 transform="rotate(${r} ${x} ${y})" fill="${ICE}" stroke="${I}" stroke-width=5 />`;
+ const arms={working:(o.tap?arm(-34,46,50)+arm(34,52,-50):arm(-34,52,50)+arm(34,46,-50))+`<path d="M-58 42 L-50 46 M-60 58 L-51 57 M58 36 L50 40 M60 52 L51 51" stroke="${I}" stroke-width=4 ${rc} />`,asks:arm(-50,30,30)+`<path d="M46 30 Q50 2 62 -14 Q76 -12 74 2 Q70 24 54 40Z" fill="${ICE}" stroke="${I}" stroke-width=5 ${rc} /><path d="M61 -10 L60 -2 M68 -9 L66 0" stroke="${I}" stroke-width=3.5 ${rc} />`,hearing:arm(-50,30,30)+`<path d="M46 22 Q56 6 62 -8 Q78 -10 76 4 Q72 22 54 36Z" fill="${ICE}" stroke="${I}" stroke-width=5 ${rc} />`}[s]||arm(-51,28,28)+arm(51,28,-28);
+ const b=`<g transform="translate(90 ${92+(o.drop||0)}) rotate(${lean})"><path d="M50 40 Q76 52 84 24" fill=none stroke="${I}" stroke-width=21 ${rc} /><path d="M50 40 Q76 52 84 24" fill=none stroke="${ICE}" stroke-width=11 ${rc} /><path d="M84 -8 L96 14 L84 30 L73 14Z" fill="${CY}" stroke="${I}" stroke-width=5 ${rc} />
+ ${plate(-32,-41,13,24,-24)}${plate(0,-54,15,30,0)}${plate(32,-41,13,24,24)}
+ <g fill="${ICE}" stroke="${I}" stroke-width=5><ellipse cx=-24 cy=59 rx=16 ry=9 /><ellipse cx=24 cy=59 rx=16 ry=9 /></g>
+ <path d="M0 -56 C40 -56 60 -28 60 6 C60 42 34 60 0 60 C-34 60 -60 42 -60 6 C-60 -28 -40 -56 0 -56Z" fill="${ICE}" stroke="${I}" stroke-width=6 />
+ <clipPath id="be${s}"><ellipse cy=8 rx=46 ry=42 /></clipPath><ellipse cy=8 rx=46 ry=42 fill="#dff5ff"/><g clip-path="url(#be${s})"><path d="M-50 ${50-84*lvl} q12 -8 25 0 t25 0 t25 0 t25 0 V60 H-50Z" fill="${CY}"/></g>
+ <path d="M-44 -28 Q-36 -42 -22 -46" fill=none stroke="#fff" stroke-width=6 ${rc} /><ellipse cx=-40 cy=14 rx=7 ry=4.5 fill="#ff9db0"/><ellipse cx=40 cy=14 rx=7 ry=4.5 fill="#ff9db0"/>${eyes}${mouth}${arms}</g>`;
+ if(s=="muted")return `<g transform="translate(9 12) scale(.9)">${b}</g><path d="M14 40 L34 18 L160 14 L176 36 L172 150 L156 166 L24 164 L10 148Z" fill="#c9f4ff" fill-opacity=.62 stroke="${I}" stroke-width=6 ${rc} /><path d="M14 40 L150 37 L176 36 M150 37 L156 166" fill=none stroke="${I}" stroke-width=3.5 ${rc} opacity=.55 /><path d="M28 60 L28 104 M40 56 L40 76" stroke="#fff" stroke-width=7 ${rc} />`;
+ if(s=="standby")return b+`<path d="M55 47 Q58 28 78 27 Q90 14 108 25 Q130 27 128 46 Q118 56 108 48 Q98 58 88 49 Q74 58 55 47Z" fill="#fff" stroke="${I}" stroke-width=5 ${rc} />`;
+ return b}
+
+const NAVY=I,CHIP={starting:["Waking up","#fff"],listening:["Listening","#fff"],hearing:["Hearing you","#fff"],thinking:["On it","#fff"],standby:["Standing by","#fff"],approve:["Yes or no?",RED],confirm:["Your turn","#ffd91f"],speaking:["Speaking",CY],muted:["Muted","#cfd6e4"],error:["Problem",RED]};
+function chip(s){const [title,f]=CHIP[s],t=f==RED?"#fff":I;return `<path d="M5 12 L14 5 L191 3 L199 11 L198 27 L209 34 L198 40 L197 57 L188 65 L13 66 L5 58Z" fill="${f}" stroke="${I}" stroke-width=3 ${rc} />
+<text x=14 y=22 font-family="Lilita One" font-size=14 fill="${t}">${title}</text><path d="M182 12 L189 19 M189 12 L182 19" stroke="${t}" stroke-width=2 ${rc} />`}
+const FRAMES={"listening":["listening",{}],"listening_blink":["listening",{blink:1}],"hearing_0":["hearing",{level:.34}],"hearing_1":["hearing",{level:.52}],"hearing_2":["hearing",{level:.7}],"hearing_3":["hearing",{level:.88}],"thinking_0":["working",{}],"thinking_1":["working",{tap:1}],"speaking_0":["speaking",{}],"speaking_1":["speaking",{shut:1}],"approve":["asks",{}],"approve_blink":["asks",{blink:1}],"standby_0":["standby",{}],"standby_1":["standby",{drop:2,level:.17}],"muted":["muted",{}]};
+const wrap=g=>`<svg xmlns="http://www.w3.org/2000/svg" width=940 height=384 viewBox="0 -14 470 192">${g}</svg>`;
+// The bubble is drawn at twice its size on a 100% screen
+const bubble=g=>`<svg xmlns="http://www.w3.org/2000/svg" width=428 height=140 viewBox="0 0 214 70">${g}</svg>`;
+window.show=n=>{x.innerHTML=n.startsWith("chip_")?bubble(chip(n.slice(5))):wrap(dragon(...FRAMES[n]))};
+window.names=[...Object.keys(FRAMES),...Object.keys(CHIP).map(c=>"chip_"+c)];
+</script>

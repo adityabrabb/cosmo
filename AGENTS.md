@@ -24,6 +24,8 @@ Change a user's config only if they asked for it.
 ## Working on the code
 
 - `app.py` connects the microphone, agent, voice and pill.
+- `pill.py` shows Bloo Dango through `layered.py`. His drawings are in
+  `design/bloo.html`; run `design/bake.py` after changing one.
 - `agent_base.py` holds what all agents share. `agent_claude.py` keeps one
   process open; `agent_command.py` runs one process per request;
   `agent_local.py` talks to Ollama and runs the tools itself.

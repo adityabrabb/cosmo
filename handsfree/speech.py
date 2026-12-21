@@ -19,8 +19,10 @@ class Segmenter:
       self.recent = collections.deque(maxlen=blocks)
       self.levels = collections.deque(
          maxlen=round(C.ROOM_SECONDS/C.BLOCK_SECONDS))
+      self.loud = 0.0            # the last block
       self.room = 0.0            # its usual loudness
       self.noisy = False         # a video, music or other people
+      self.last_voiced = 0.0     # how much speech the last sentence had
       self.reset()
 
    def reset(self):
@@ -35,6 +37,7 @@ class Segmenter:
       Sound below the echo level may be our own voice, so it is no speech.
       """
       loud = float(np.sqrt(np.mean(block.astype(np.float64)**2)))
+      self.loud = loud
       self.levels.append(loud)
       if len(self.levels) == self.levels.maxlen:
          levels = np.array(self.levels)
@@ -63,19 +66,23 @@ class Segmenter:
          return None
       audio = np.concatenate(self.active)
       was_speech = self.voiced >= C.MIN_VOICED_SECONDS
+      self.last_voiced = self.voiced
       self.reset()
       return audio if was_speech else None
 
-
    def peek(self):
-      """Purpose: return a short sentence early, after a brief pause.
-      Lets "stop" and "yes" act without waiting for the full silence.
+      """Purpose: return the words so far, once in each brief pause.
+      Transcribing them now hides the time that takes behind the rest of
+      the pause, and lets "stop" and "yes" act at once.
       """
-      brief = C.MIN_VOICED_SECONDS <= self.voiced <= C.PEEK_VOICED_SECONDS
+      # ----- Other people's long talk is not worth the work
+      if self.noisy and self.voiced > C.PEEK_VOICED_SECONDS:
+         return None
       # ----- True for exactly one block of each pause
       pause = round(self.silence/C.BLOCK_SECONDS)
       just_paused = pause == round(C.PEEK_SILENCE_SECONDS/C.BLOCK_SECONDS)
-      if self.active and brief and just_paused:
+      if (self.active and just_paused
+            and self.voiced >= C.MIN_VOICED_SECONDS):
          return np.concatenate(self.active)
       return None
 

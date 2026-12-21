@@ -1,5 +1,6 @@
 """Purpose: speak replies in a natural voice that can be interrupted."""
 import hashlib
+import json
 import queue
 import re
 import threading
@@ -175,16 +176,32 @@ def saved_voice() -> str:
 
 
 def speech(engine, text: str):
-   """Purpose: yield the audio of each sentence as it is made."""
+   """Purpose: yield the audio of each clause as it is made.
+   The first clause is ready much sooner than a whole long sentence.
+   """
    from piper_tts import SynthesisConfig
    settings = SynthesisConfig(length_scale=1/C.VOICE_SPEED)
-   for chunk in engine.synthesize(text, settings):
-      yield chunk.audio_float_array
+   for part in clauses(text):
+      for chunk in engine.synthesize(part, settings):
+         yield chunk.audio_float_array
+
+
+def clauses(text: str) -> list:
+   """Purpose: split long text at commas, where a speaker pauses anyway."""
+   parts = [""]
+   for piece in re.split(r"(?<=[,;:.!?])\s+", text.strip()):
+      if len(parts[-1]) >= C.CLAUSE_LETTERS and len(piece) >= 12:
+         parts.append(piece)
+      else:
+         parts[-1] = f"{parts[-1]} {piece}".strip()
+   return [part for part in parts if part]
 
 
 def load_voice(name: str, log):
    """Purpose: open a voice; download it first if it is missing."""
+   from onnxruntime import InferenceSession, SessionOptions
    from piper_tts import PiperVoice
+   from piper_tts.config import PiperConfig
    C.VOICE_DIR.mkdir(parents=True, exist_ok=True)
    folder, digest = C.VOICES[name]
    language, person = folder.split("/")
@@ -203,7 +220,17 @@ def load_voice(name: str, log):
          raise RuntimeError(f"{wanted} does not match its checksum")
       part.replace(path)
    # end for each file
-   engine = PiperVoice.load(C.VOICE_DIR/file)
+   # ----- By default the engine keeps all memory it ever used, 250 MB more
+   # ----- after a few replies, and its idle threads keep the processor busy
+   lean = SessionOptions()
+   lean.enable_cpu_mem_arena = lean.enable_mem_pattern = False
+   lean.intra_op_num_threads = C.VOICE_THREADS
+   lean.add_session_config_entry("session.intra_op.allow_spinning", "0")
+   details = (C.VOICE_DIR/f"{file}.json").read_text(encoding="utf-8")
+   engine = PiperVoice(
+      config=PiperConfig.from_dict(json.loads(details)),
+      session=InferenceSession(str(C.VOICE_DIR/file), lean,
+                               providers=["CPUExecutionProvider"]))
    if engine.config.sample_rate != C.VOICE_RATE:
       raise RuntimeError(f"{name} has an unexpected sample rate")
    # ----- The first use is slow, so do it before it matters

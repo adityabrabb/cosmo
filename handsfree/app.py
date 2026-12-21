@@ -39,6 +39,7 @@ class App:
       self.echoes = 0           # times this mic heard our own voice
       self.requests = queue.Queue()
       self.current = ""         # the request being worked on
+      self.begun = self.took = 0.0      # when it began; how long the last took
       self.replaced = False     # the user has corrected that request
       self.asking = {}          # the approval question now open
       self.last_reply = ""
@@ -123,6 +124,7 @@ class App:
       segmenter = Segmenter()
       noise = False
       held = wary = False       # paused now; paused for nothing before
+      guess = ()                # (speech so far, hint, its words)
       while not self.closing.is_set():
          try:
             block = self.microphone.blocks.get(timeout=0.5)
@@ -135,6 +137,7 @@ class App:
             continue
          audio = segmenter.push(block, self.speaker.echo_level())
          self.hearing = bool(segmenter.active)
+         self.pill.level = segmenter.loud/C.BUDDY_FULL_RMS
          # ----- Fall silent as soon as the user starts to talk. If the mic
          # ----- turns out to hear us, wait for the words instead.
          if not segmenter.active:
@@ -154,12 +157,21 @@ class App:
                # ----- A fan or its own voice must not keep it silent
                noise = True
                self.speaker.resume()
-         early = None if self.standby else segmenter.peek()
-         if early is not None and self._urgent(transcriber.text(early)):
-            segmenter.reset()
+         hint = C.NAME if self.standby or self.noisy else None
+         early = segmenter.peek()
+         if early is not None:
+            guess = (segmenter.voiced, hint, transcriber.text(early, hint))
+            if (not self.standby and segmenter.voiced <= C.PEEK_VOICED_SECONDS
+                  and self._urgent(guess[2])):
+               segmenter.reset()
+               guess = ()
          if audio is not None:
-            self._heard(transcriber.text(
-               audio, C.NAME if self.standby or self.noisy else None))
+            # ----- Nothing was said since the pause began: it is known
+            if guess[:2] == (segmenter.last_voiced, hint):
+               self._heard(guess[2])
+            else:
+               self._heard(transcriber.text(audio, hint))
+            guess = ()
          if not segmenter.active:
             self.speaker.resume()
             # ----- Pausing again and again for its own echo sounds broken;
@@ -275,8 +287,9 @@ class App:
             return
          self.current = text
          self.replaced = False
-         begun = time.monotonic()
+         self.begun = begun = time.monotonic()
          reply = self.agent.ask(text)
+         self.took = time.monotonic() - begun
          if self.closing.is_set():
             return
          self._requested()
@@ -349,25 +362,37 @@ class App:
             self.log(f"asking: {question['text']!r}")
             self.speaker.say(f"{question['text']} Say yes or no.")
 
+   def _tag(self) -> str:
+      """Purpose: say how he is running: which AI, and how fast."""
+      name = self.agent.NAME.upper()
+      if self.muted:
+         return "MIC OFF"
+      if self.standby:
+         return "NOTHING SENT"
+      if self.agent.busy.is_set():
+         return f"{name}  {time.monotonic() - self.begun:.0f} s..."
+      return f"{name}  {self.took:.1f} s" if self.took else name
+
    def _show(self):
       """Purpose: put the most important fact on the pill."""
       busy = self.agent.busy.is_set()
       if self.asking:
          state = ("approve", self.asking["text"])
       elif self.muted:
-         state = ("muted", "")
+         state = ("muted", "Click me to unmute")
       elif self.standby and not self.speaking:
-         state = ("standby", f"Say {C.NAME}")
+         state = ("standby", f"Say {C.NAME} to wake me")
       elif self.hearing:
-         state = ("hearing", "")
+         state = ("hearing", "Go on, I'm listening")
       elif self.agent.reviewing:
-         state = ("confirm", "")
+         state = ("confirm", "Press Ctrl+Enter to allow it")
       elif busy:
          state = ("thinking", self.agent.progress or self.current)
       elif self.speaking:
          state = ("speaking", self.last_reply)
       else:
          state = ("listening", self.last_reply or "Just talk")
+      state += (self._tag(),)
       if self.ready and state != self.shown:
          self.shown = state
          self.pill.show(*state)

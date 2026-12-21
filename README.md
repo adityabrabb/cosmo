@@ -3,7 +3,7 @@
 Talk to your Windows PC and an AI agent does it. No wake word, no key to
 hold, no chat window.
 
-![The pill while listening, working, waiting for approval and speaking](docs/pill.png)
+![Bloo Dango, the small ice dragon in the corner of the screen, in each state](docs/bloo.png)
 
 - **Works with the agent you have.** Claude Code, Codex, OpenCode, or any
   command-line agent.
@@ -55,9 +55,11 @@ it faster; without one it uses a smaller model on the processor.
 | Say "I'm not talking to you" | Make it wait quietly |
 | Say its name, "Cosmo" | Call it back |
 | Say "close yourself" | Quit |
-| Click the pill | Mute or unmute |
+| Click the little dragon | Mute or unmute |
+| Point at him | See what he is doing, which AI answers and how fast |
+| Drag him | Move him |
+| Click the X in his bubble | Quit |
 | Press Ctrl+Enter | Allow an action that shows **Confirm** |
-| Click ✕ | Quit, too |
 
 Try "search for jazz piano lessons", "open Calculator and work out 25 times
 4", "turn it up a bit" or "close Notepad". If you use the mouse or keyboard
