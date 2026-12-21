@@ -1,0 +1,48 @@
+<!doctype html><meta charset=utf-8>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=block" rel=stylesheet>
+<style>*{margin:0}body{background:#ffd91f;overflow:hidden}svg{display:block}.hide{display:none}</style>
+<div id=x class=hide></div><div id=cover></div>
+<!-- Purpose: the README cover. cover.py photographs it into docs/cover.png.
+     The dragon comes from bloo.html, loaded by cover.py. -->
+<script>
+window.draw=()=>{
+const Y="#ffd91f",OR="#ffb300",W="#fff",rr='stroke-linecap=round stroke-linejoin=round';
+// ----- Letters cut from ice by hand: outline, then hole
+const L={
+C:["M60 20 L200 0 L262 50 L252 136 L170 142 L158 100 L112 104 L92 150 L96 230 L122 262 L166 252 L180 212 L260 224 L250 310 L190 356 L70 350 L8 280 L0 110Z",""],
+O:["M70 10 L200 0 L266 70 L272 270 L210 350 L76 360 L6 290 L0 80Z","M110 110 L160 104 L178 150 L176 220 L156 256 L112 258 L94 214 L92 148Z"],
+S:["M60 16 L196 0 L256 54 L250 122 L168 126 L156 92 L106 98 L102 128 L210 156 L264 220 L256 304 L196 354 L58 352 L2 300 L6 226 L88 222 L100 262 L162 262 L168 234 L56 204 L4 144 L8 62Z",""],
+M:["M10 356 L0 14 L92 0 L166 124 L236 0 L326 10 L334 350 L246 358 L242 176 L182 276 L150 276 L92 178 L96 356Z",""]};
+const letter=(n,x,y,r)=>{const d=L[n][0]+L[n][1];let deep="";
+ for(let i=30;i>0;i-=3)deep+=`<path d="${d}" transform="translate(${i*.75} ${i})" fill="${I}" fill-rule=evenodd stroke="${I}" stroke-width=17 ${rr} />`;
+ return `<g transform="translate(${x} ${y}) rotate(${r} 135 180)">${deep}${n=="S"?`<circle cx=162 cy=128 r=20 fill="${I}"/>`:""}<path d="${d}" fill="${ICE}" fill-rule=evenodd stroke="${I}" stroke-width=17 ${rr} />
+ <clipPath id="c${n}${x}"><path d="${d}" clip-rule=evenodd /></clipPath><g clip-path="url(#c${n}${x})">
+ <path d="M-20 250 L70 214 L150 262 L236 206 L360 250 V380 H-20Z" fill="${PL}"/><path d="M-20 306 L96 280 L190 316 L360 280 V380 H-20Z" fill="#5e9bf0"/>
+ <path d="M-20 -20 H360 V34 L210 46 L120 22 L40 70 L26 200 L-20 220Z" fill="#dff5ff"/><path d="M196 -20 L120 380 L86 380 L160 -20Z M226 -20 L152 380 L140 380 L214 -20Z" fill="#fff" opacity=.55 />
+ </g><path d="${d}" fill=none stroke="${I}" stroke-width=17 ${rr} /></g>`};
+// ----- Windows, open or frozen
+const inside={
+ files:`<g fill="${OR}" stroke="${I}" stroke-width=5 ${rr}><path d="M22 62 h22 l6 8 h30 v34 h-58z M104 62 h22 l6 8 h30 v34 h-58z"/></g><path d="M24 122 h60 M106 122 h44" stroke="${I}" stroke-width=7 ${rr} />`,
+ text:`<path d="M24 62 h130 M24 84 h108 M24 106 h122 M24 128 h70" stroke="${I}" stroke-width=8 ${rr} />`,
+ photo:`<path d="M20 132 L66 82 L96 112 L122 90 L166 132Z" fill="${PL}" stroke="${I}" stroke-width=5 ${rr} /><circle cx=134 cy=70 r=11 fill="${Y}" stroke="${I}" stroke-width=5 />`,
+ web:`<circle cx=93 cy=94 r=36 fill="${CY}" stroke="${I}" stroke-width=6 /><path d="M57 94 h72 M93 58 q-30 36 0 72 q30 -36 0 -72" fill=none stroke="${I}" stroke-width=5 />`};
+const win=(k,bar)=>`<rect x=4 y=4 width=178 height=144 rx=10 fill="#fff" stroke="${I}" stroke-width=8 /><path d="M4 42 V14 Q4 4 14 4 H172 Q182 4 182 14 V42Z" fill="${bar}" stroke="${I}" stroke-width=8 ${rr} /><path d="M154 16 l14 14 m0 -14 l-14 14 M126 24 h14" stroke="${I}" stroke-width=5 ${rr} />${inside[k]}`;
+const cube=`<path d="M-34 0 L-6 -32 L190 -38 L216 -10 L212 160 L188 184 L-10 182 L-32 156Z" fill="#9feaff" fill-opacity=.5 stroke="${I}" stroke-width=9 ${rr} /><path d="M-34 0 L184 -6 L216 -10 M184 -6 L188 184" fill=none stroke="${I}" stroke-width=5 opacity=.5 ${rr} /><path d="M-14 24 V96 M6 18 V50" stroke="#fff" stroke-width=12 ${rr} />`;
+const put=(g,x,y,s,r)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${g}</g>`;
+const back=`<path d="M-34 0 L-6 -32 L190 -38 L216 -10 L212 160 L188 184 L-10 182 L-32 156Z" transform="translate(9 12)" fill="${I}" stroke="${I}" stroke-width=9 ${rr} /><path d="M-34 0 L-6 -32 L190 -38 L216 -10 L212 160 L188 184 L-10 182 L-32 156Z" fill="#8fe6ff"/>`;
+const frozen=(k,x,y,s,r)=>put(back+win(k,"#fff")+cube,x,y,s,r);
+// ----- Printed dots that grow towards the floor
+let dots="";for(let j=0;j<34;j++)for(let i=0;i<70;i++){const px=i*24+(j%2)*12,py=j*21,k=(py/700)**1.6*9*(.55+.45*Math.sin(px/260+1));if(k>1)dots+=`<circle cx=${px} cy=${py} r=${k.toFixed(1)} />`}
+const bloo=dragon("hearing",{level:.62});
+const icon=(x,c,g)=>`<g transform="translate(${x} 721)"><rect width=50 height=50 rx=12 fill="${c}"/>${g}</g>`;
+cover.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width=1600 height=800 viewBox="0 0 1600 800"><rect width=1600 height=800 fill="${Y}"/><g fill="${OR}">${dots}</g>
+${frozen("files",74,84,1.12,-10)}${frozen("photo",352,66,1.02,7)}${put(`<g transform="translate(9 12)"><rect x=4 y=4 width=178 height=144 rx=10 fill="${I}" stroke="${I}" stroke-width=8 /></g>`+win("web",Y),1352,24,1.12,6)}
+<rect y=690 width=1600 height=110 fill="${I}"/>
+<g transform="translate(16 68) scale(.902)">${letter("C",44,308,-4)}${letter("O",322,316,3)}${letter("S",604,304,-3)}${letter("M",880,312,2)}
+<g transform="translate(1158 206) scale(2.86)">${bloo}</g></g>
+<g transform="translate(664 50)"><path d="M20 40 L52 10 L118 7 L128 -90 L196 4 L560 0 L596 28 L590 132 L560 158 L70 166 L28 140Z" transform="translate(9 12)" fill="${I}" stroke="${I}" stroke-width=10 ${rr} /><path d="M20 40 L52 10 L118 7 L128 -90 L196 4 L560 0 L596 28 L590 132 L560 158 L70 166 L28 140Z" fill="${RED}" stroke="${I}" stroke-width=10 ${rr} />
+<text x=62 y=74 font-family="Lilita One" font-size=54 fill="#fff">Close everything</text><text x=62 y=132 font-family="Lilita One" font-size=54 fill="#fff">except my browser!</text></g>
+<g transform="translate(36 721)" fill="${CY}"><rect width=22 height=22 rx=3 /><rect x=27 width=22 height=22 rx=3 /><rect y=27 width=22 height=22 rx=3 /><rect x=27 y=27 width=22 height=22 rx=3 /></g>
+<rect x=112 y=716 width=690 height=60 rx=30 fill="#fff"/><circle cx=150 cy=743 r=11 fill=none stroke="${I}" stroke-width=6 /><path d="M158 752 L168 762" stroke="${I}" stroke-width=6 ${rr} /><text x=188 y=757 font-family="Lilita One" font-size=33 fill="${I}">Say it, and your Windows PC does it.</text>
+<g font-family="Lilita One" font-size=25 fill="${CY}"><text x=1564 y=754 text-anchor=end>Claude Code  ·  Codex  ·  OpenCode  ·  Offline</text></g></svg>`};
+</script>

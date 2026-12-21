@@ -1,10 +1,10 @@
+![Cosmo: say it, and your Windows PC does it. "Close everything except my browser!"](docs/cover.png)
+
 # Cosmo
 
 **Say it, and your Windows PC does it.** Cosmo is a small ice dragon who sits
 in the corner of your screen, listens, and gets things done with the AI you
 already use. No wake word, no key to hold, no chat window.
-
-![Cosmo's dragon in the corner of the screen, in each state](docs/bloo.png)
 
 > "Open my downloads and close everything else."
 > "Search for jazz piano lessons."
@@ -66,6 +66,8 @@ Just talk. These are worth knowing:
 | Right-click him | Choose the AI |
 | Drag him | Move him |
 | Click the X in his bubble | Quit |
+
+![Cosmo's dragon in the corner of the screen, in each state](docs/bloo.png)
 
 If he shows **Your turn**, press Ctrl+Enter to allow that one key press or
 click. If you use the mouse or keyboard while he is clicking, he pauses; say
