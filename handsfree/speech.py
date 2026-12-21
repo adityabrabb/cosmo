@@ -30,16 +30,18 @@ class Segmenter:
       self.voiced = 0.0
       self.silence = 0.0
 
-   def push(self, block: np.ndarray):
-      """Purpose: add one block; return a finished sentence or None."""
+   def push(self, block: np.ndarray, echo: float = 0.0):
+      """Purpose: add one block; return a finished sentence or None.
+      Sound below the echo level may be our own voice, so it is no speech.
+      """
       loud = float(np.sqrt(np.mean(block.astype(np.float64)**2)))
       self.levels.append(loud)
       if len(self.levels) == self.levels.maxlen:
          levels = np.array(self.levels)
          self.room = float(np.percentile(levels, C.ROOM_PERCENTILE))
          self.noisy = np.mean(levels >= C.SPEECH_RMS) >= C.NOISY_SHARE
-      is_speech = loud >= max(C.SPEECH_RMS, min(self.room*C.ABOVE_ROOM,
-                                                C.MAX_SPEECH_RMS))
+      is_speech = loud >= max(C.SPEECH_RMS, echo, min(
+         self.room*C.ABOVE_ROOM, C.MAX_SPEECH_RMS))
       if not self.active:
          self.recent.append(block)
          if not is_speech:

@@ -6,6 +6,7 @@ import subprocess
 import time
 from ctypes import wintypes
 
+import com
 import constants as C
 from approval import require_yes
 
@@ -71,47 +72,44 @@ def take_screenshot() -> str:
    return "Saved to Pictures, Screenshots"
 
 
+def with_volume(work):
+   """Purpose: run work(volume control) for the current speakers."""
+   com.start()
+   devices = com.create("BCDE0395-E52F-467C-8E3D-C4579291692E",
+                        "A95664D2-9614-4F35-A746-DE8DB63617E6")
+   speakers, volume = ctypes.c_void_p(), ctypes.c_void_p()
+   # ----- Named, because Windows reads it after this line has ended
+   wanted = com.identity("5CDF2C82-841E-4546-9722-0CF74078229A")
+   try:
+      com.call(devices, 4, ctypes.c_int(0), ctypes.c_int(1),
+               com.pointer(speakers))
+      com.call(speakers, 3, com.pointer(wanted), ctypes.c_int(1),
+               ctypes.c_void_p(), com.pointer(volume))
+      return work(volume)
+   finally:
+      com.release(volume, speakers, devices)
+
+
 def set_mute(muted: bool) -> str:
    """Purpose: turn the speakers' sound off or on, whatever it was.
    The mute key only toggles, so "unmute" could silence the PC.
    """
-   ole32 = ctypes.OleDLL("ole32")
-   ole32.CoInitialize(None)
-
-   def identity(text: str):
-      number = (ctypes.c_byte*16)()
-      ole32.CLSIDFromString(text, number)
-      return number
-
-   def call(thing, slot: int, *inputs):
-      # ----- A COM object starts with a pointer to its table of functions
-      table = ctypes.cast(thing, ctypes.POINTER(ctypes.POINTER(
-         ctypes.c_void_p))).contents
-      kind = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p,
-                                *[type(i) for i in inputs])
-      kind(table[slot])(thing, *inputs)
-
-   def pointer(value) -> ctypes.c_void_p:
-      return ctypes.cast(ctypes.byref(value), ctypes.c_void_p)
-
-   devices, speakers, volume = (ctypes.c_void_p() for _ in range(3))
    before = wintypes.BOOL()
-   # ----- Named, because Windows reads it after this line has ended
-   volume_control = identity("{5CDF2C82-841E-4546-9722-0CF74078229A}")
-   ole32.CoCreateInstance(
-      identity("{BCDE0395-E52F-467C-8E3D-C4579291692E}"), None, 1,
-      identity("{A95664D2-9614-4F35-A746-DE8DB63617E6}"),
-      ctypes.byref(devices))
-   call(devices, 4, ctypes.c_int(0), ctypes.c_int(1), pointer(speakers))
-   call(speakers, 3, pointer(volume_control), ctypes.c_int(1),
-        ctypes.c_void_p(), pointer(volume))
-   call(volume, 15, pointer(before))
-   call(volume, 14, wintypes.BOOL(muted), ctypes.c_void_p())
-   for thing in (volume, speakers, devices):
-      call(thing, 2)
+
+   def work(volume):
+      com.call(volume, 15, com.pointer(before))
+      com.call(volume, 14, wintypes.BOOL(muted), ctypes.c_void_p())
+   with_volume(work)
    state = "muted" if muted else "on"
    return f"The sound {'was already' if bool(before) == muted else 'is'} " \
           f"{state}"
+
+
+def volume_level() -> float:
+   """Purpose: return the speakers' volume in decibels; 0 is full."""
+   level = ctypes.c_float()
+   with_volume(lambda volume: com.call(volume, 8, com.pointer(level)))
+   return level.value
 
 
 def open_settings(page: str) -> str:

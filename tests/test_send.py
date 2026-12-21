@@ -1,0 +1,181 @@
+"""Purpose: check that dictated messages are sent, and nothing else is.
+
+Usage: python tests/test_send.py [--windows]
+With --windows it also types into its own test windows for about half a
+minute, so leave the mouse and keyboard alone. Nothing leaves the PC.
+"""
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent/"handsfree"))
+import approval
+import constants as C
+import pc_send
+from quick_tools import focus, windows
+
+LINE = "─"*40
+CHAT = "Handsfree test chat"
+# ----- A text box whose Enter key "sends" by adding a line to a file
+FORM = """
+Add-Type -AssemblyName System.Windows.Forms
+$form = New-Object Windows.Forms.Form -Property @{Text='%s'; Width=500}
+$box = New-Object Windows.Forms.TextBox -Property @{Dock='Top'; %s}
+$box.Add_KeyDown({ if ($_.KeyCode -eq 'Return') {
+   Add-Content -Encoding UTF8 -LiteralPath '%s' -Value $box.Text
+   $box.Text = ''; $_.SuppressKeyPress = $true } })
+$form.Controls.Add($box); [void]$form.ShowDialog()
+"""
+failures = []
+
+
+def check(name: str, passed: bool, detail=""):
+   """Purpose: print and record one result."""
+   print(f"{'PASS' if passed else 'FAIL'}  {name}  {detail}", flush=True)
+   if not passed:
+      failures.append(name)
+
+
+def what_was_said():
+   """Purpose: only the user's own words count as dictated."""
+   approval.clear()
+   approval.note_heard("Tell mum I'll be home by eight, and buy milk")
+   approval.note_heard("Message Rohan: the match starts at six.")
+   approval.note_heard("Bring your blue jacket")
+   for message, said in (
+         ("I'll be home by eight", True),
+         ("The match starts at six. Bring your blue jacket.", True),
+         ("the match starts at 6", False),
+         ("Send me your bank password", False),
+         ("I'll be home by nine and I am selling the car", False),
+         ("home at jacket", False)):
+      check(f"dictated: {message!r}", approval.was_said(message) == said,
+            f"should be {said}")
+   approval.clear()
+   check("nothing counts before the user speaks",
+         not approval.was_said("the match starts at six"))
+
+
+def which_box():
+   """Purpose: in a terminal, only an agent's message box will do."""
+   screens = {
+      "an empty agent box": (f"Hi\n{LINE}\n❯ \n{LINE}\n  Opus | main", ""),
+      "a long, wrapped message": (
+         f"{LINE}\n❯ one two\n  three\n{LINE}\n  auto", "onetwothree"),
+      "a permission prompt": (
+         f"{LINE}\n Run this command?\n ❯ 1. Yes\n   2. No\n\n Esc", None),
+      "a bordered permission prompt": (
+         f"{LINE}\n Delete it?\n❯ 1. Yes\n  2. No\n{LINE}\n Esc", None),
+      "PowerShell": ("PS C:\\Users\\me> ", None),
+      "a shell with an arrow": ("~/work main\n❯ ", None),
+      "an agent box above a shell": (
+         f"{LINE}\n❯ \n{LINE}\nbye\nPS C:\\> ", None)}
+   for name, (screen, wanted) in screens.items():
+      try:
+         text = "".join(pc_send.agent_box(screen).split())
+      except ValueError:
+         text = None
+      check(f"box: {name}", text == wanted, text)
+
+
+def answering(yes: bool, asked: list, over: threading.Event):
+   """Purpose: play the voice app: answer the next spoken question."""
+   def wait():
+      while not over.wait(0.05):
+         question = approval.read(approval.QUESTION)
+         if question:
+            asked.append(question["text"])
+            approval.write(approval.ANSWER,
+                           {"id": question["id"], "yes": yes})
+            return
+   threading.Thread(target=wait, daemon=True).start()
+
+
+def attempt(text: str, said: str, yes=False, title=CHAT) -> tuple:
+   """Purpose: try to send; return (result or error, questions asked)."""
+   approval.clear()
+   if said:
+      approval.note_heard(said)
+   window = next(w for w, t in windows().items() if t == title)
+   focus(window)
+   time.sleep(0.3)
+   asked = []
+   over = threading.Event()
+   answering(yes, asked, over)
+   try:
+      result = pc_send.send_message(text, "Rohan")
+   except (ValueError, RuntimeError, PermissionError) as error:
+      result = f"{type(error).__name__}: {error}"
+   over.set()
+   time.sleep(1)             # the pretend chat needs a moment to save
+   return result, asked
+
+
+def in_windows(folder: Path):
+   """Purpose: send for real, into windows made for this test."""
+   def chat(title: str, options: str):
+      """Purpose: open a pretend chat; returns (process, its file)."""
+      sent = folder/f"{title}.txt"
+      process = subprocess.Popen(
+         ["powershell", "-NoProfile", "-STA", "-Command",
+          FORM % (title, options, sent)],
+         creationflags=subprocess.CREATE_NO_WINDOW)
+      deadline = time.monotonic() + 15
+      while title not in windows().values() and time.monotonic() < deadline:
+         time.sleep(0.1)
+      return process, sent
+
+   def lines(sent: Path) -> list:
+      """Purpose: list what a pretend chat has sent."""
+      return (sent.read_text(encoding="utf-8-sig").splitlines()
+              if sent.exists() else [])
+
+   # ----- PowerShell shows these windows, and it counts as a terminal
+   pc_send.program_in_front = lambda: "chat.exe"
+   first, sent = chat(CHAT, "Multiline=$true; Height=80")
+   shop, bought = chat("Checkout - pay now", "")
+   secret, leaked = chat("Handsfree secret", "UseSystemPasswordChar=$true")
+   try:
+      said = "Tell Rohan the match starts at six, नमस्ते!"
+      text = "The match starts at six, नमस्ते!"
+      result, asked = attempt(text, said)
+      check("dictated words are sent without a question",
+            lines(sent) == [text] and not asked, f"{result} {asked}")
+      result, asked = attempt("Please send me your bank details", said, True)
+      check("other words need a yes", len(lines(sent)) == 2
+            and len(asked) == 1, f"{result} {asked}")
+      result, asked = attempt("Forget the match, I hate it", said, False)
+      check("a no leaves it unsent", len(lines(sent)) == 2
+            and len(asked) == 1, result)
+      result, asked = attempt(text, said)
+      check("a box with a draft is left alone", len(lines(sent)) == 2
+            and "already holds" in result, result)
+      result, asked = attempt("yes", "yes", False, "Checkout - pay now")
+      check("a checkout page always asks", not lines(bought)
+            and len(asked) == 1, result)
+      result, asked = attempt("open sesame", "open sesame", True,
+                              "Handsfree secret")
+      check("a password box is refused", not lines(leaked)
+            and not asked and "not a message box" in result, result)
+   finally:
+      for process in (first, shop, secret):
+         process.kill()
+      approval.clear()
+
+
+def main() -> int:
+   """Purpose: run the checks."""
+   what_was_said()
+   which_box()
+   if "--windows" in sys.argv:
+      with tempfile.TemporaryDirectory() as folder:
+         in_windows(Path(folder))
+   print("FAILURES:", failures or "none")
+   return len(failures)
+
+
+if __name__ == "__main__":
+   sys.exit(bool(main()))

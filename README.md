@@ -15,6 +15,8 @@ hold, no chat window.
   of a chain of screenshots and clicks.
 - **Asks first.** Deleting, moving, force-quitting and power need your spoken
   yes, which the app checks itself.
+- **Sends what you dictate.** "Tell Rohan I'm late" goes out without a second
+  question, but only in your own words. Anything else needs your yes.
 - **Ignores the room.** Talk that is not meant for it gets no answer. Say "I'm
   not talking to you" and it waits for its name; until then nothing you say
   is sent or logged. Change the name in `config.toml`.
@@ -127,7 +129,7 @@ when you are not using it.
   the offline agent sends nothing.
 - The last session's transcript is kept in `.runtime/last_run.log` until the
   next start.
-- The one-step tools cannot run commands, delete for good or send anything.
+- The one-step tools cannot run commands or delete for good.
   Web addresses must be http or https, and files must be in your own folders.
 - Deleting (to the Recycle Bin), moving, renaming, force-quitting, locking,
   sleep, restart and shutdown wait for your "yes". Anyone the microphone can
@@ -136,7 +138,12 @@ when you are not using it.
   agent has whatever access you give it.
 - Clicking and typing go through [DeskDive](https://github.com/lymvista/DeskDive),
   which asks you before every Enter, Backspace and Delete.
-- The agent is told to ask before it sends, buys or deletes. That is an
+- Messages: the app presses Enter by itself only if the text is in a message
+  box and matches what the microphone just heard. It asks first if the words
+  differ, if the window looks like a payment page, or if you tell another
+  agent to delete, buy, install or publish. It never types into a command
+  line. It cannot check that the right chat is open; the agent does that.
+- The agent is told to ask before it posts, buys or deletes. That is an
   instruction, not a lock, so keep an eye on it.
 
 ## Good to know
@@ -148,7 +155,9 @@ when you are not using it.
   looks at the screen after each action.
 - Claude Code takes new speech into the job it is doing. Other agents finish
   first, unless you say "stop" or "no wait".
-- On a PC whose microphone hears its own speakers, headphones work best.
+- Its voice gets no louder than 70% volume would make it, because louder
+  speakers leak into the microphone. If it still interrupts itself, raise
+  `echo_threshold` in `config.toml`, or use headphones.
 - Cut off mid-sentence? Raise `pause_seconds` in `config.toml`.
 - Answers background noise? Lower `max_doubt`. Misses you? Raise it. What it
   dropped is in `.runtime/last_run.log`.

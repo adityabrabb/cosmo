@@ -43,6 +43,8 @@ class LocalAgent(BaseAgent):
       self.log(f"local model: {self.model}")
       quick_tools.apps = quick_tools.Apps()
       quick_tools.TOOLS.update(quick_tools.APP_TOOLS)
+      # ----- It cannot click a message box, so it cannot send
+      quick_tools.TOOLS.pop("send_message")
       self.tools = [
          {"type": "function", "function": {
             "name": tool["name"], "description": tool["description"],

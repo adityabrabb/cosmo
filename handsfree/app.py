@@ -122,6 +122,7 @@ class App:
       self.log("ready")
       segmenter = Segmenter()
       noise = False
+      held = wary = False       # paused now; paused for nothing before
       while not self.closing.is_set():
          try:
             block = self.microphone.blocks.get(timeout=0.5)
@@ -132,7 +133,7 @@ class App:
             self.hearing = False
             self.speaker.resume()
             continue
-         audio = segmenter.push(block)
+         audio = segmenter.push(block, self.speaker.echo_level())
          self.hearing = bool(segmenter.active)
          # ----- Fall silent as soon as the user starts to talk. If the mic
          # ----- turns out to hear us, wait for the words instead.
@@ -140,8 +141,10 @@ class App:
             noise = False
          self.noisy = segmenter.noisy
          if (segmenter.voiced >= C.BARGE_IN_SECONDS and self.echoes < 2
-             and not noise and not self.noisy):
+             and not noise and not self.noisy and not wary
+             and self.speaking):
             self.speaker.hold()
+            held = True
          if (self.speaking and not noise
              and segmenter.voiced >= C.NOISE_CHECK_SECONDS):
             text = transcriber.text(np.concatenate(segmenter.active))
@@ -159,6 +162,10 @@ class App:
                audio, C.NAME if self.standby or self.noisy else None))
          if not segmenter.active:
             self.speaker.resume()
+            # ----- Pausing again and again for its own echo sounds broken;
+            # ----- from here only words interrupt this reply
+            wary = (wary or held) and self.speaking
+            held = False
       # end while open
 
    def _is_key_phrase(self, text: str) -> bool:
@@ -202,6 +209,8 @@ class App:
       called = after_name(text, self.noisy)
       text = called or text      # "Cosmo, stop" means "stop"
       self.called = bool(called)
+      if called or not self.noisy:
+         approval.note_heard(text)
       request = C.CALLED + text if called and self.noisy else text
       if self.asking and (is_yes(text) or is_no(text)):
          self._answer(is_yes(text))

@@ -38,5 +38,8 @@ pause_seconds = 0.7
 # if it misses you. .runtime/last_run.log shows what was dropped.
 max_doubt = 0.2
 
+# How loud you must be to interrupt while it speaks at over half volume.
+echo_threshold = 800
+
 # Lower it if quiet speech is missed, raise it if noise is picked up.
 mic_threshold = 250

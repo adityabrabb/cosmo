@@ -9,6 +9,7 @@ import urllib.request
 import numpy as np
 
 import constants as C
+from pc_system import volume_level
 
 STEP = round(C.VOICE_RATE*0.05)        # play 50 ms at a time
 
@@ -26,6 +27,9 @@ class Speaker:
       self.lock = threading.Lock()
       self.said = ""
       self.ended = 0.0
+      self.sounded = 0.0           # when sound last went out
+      self.gain = 1.0
+      self.leaks = False           # loud enough for the mic to hear
       self.voice = saved_voice()   # the voice wanted
       self.loaded = ""             # the voice in memory
       self.engine = None
@@ -75,6 +79,20 @@ class Speaker:
       spoken = set(re.findall("[a-z]+", self.said.lower()))
       return sum(w in spoken for w in words) >= 0.75*len(words)
 
+   def echo_level(self) -> float:
+      """Purpose: how loud this voice may be in the microphone now."""
+      recent = time.monotonic() - self.sounded < C.ECHO_SECONDS
+      return C.ECHO_RMS if self.leaks and recent else 0.0
+
+   def _limit(self):
+      """Purpose: keep loud speakers from leaking into the microphone."""
+      try:
+         level = volume_level()
+      except OSError:
+         level = 0.0             # unknown, so expect the loudest
+      self.gain = C.VOICE_VOLUME*10**(min(0.0, C.VOICE_MAX_DB - level)/20)
+      self.leaks = level > C.ECHO_FROM_DB and self.gain > 0
+
    def use(self, name: str) -> bool:
       """Purpose: switch voice and remember it for the next start."""
       if name.lower() not in C.VOICES:
@@ -118,6 +136,7 @@ class Speaker:
       self._load()
       if self.engine and not self.cancelled.is_set():
          begun = time.monotonic()
+         self._limit()
          self._play(speech(self.engine, text))
          how = "was cut off" if self.cancelled.is_set() else "spoke"
          self.log(f"{how} after {time.monotonic() - begun:.1f}s")
@@ -140,7 +159,8 @@ class Speaker:
                   return
                # ----- Never louder than full scale, whatever arrives
                step = np.clip(audio[start:start + STEP], -1, 1)
-               output.write(step.reshape(-1, 1)*C.VOICE_VOLUME)
+               output.write(step.reshape(-1, 1)*np.float32(self.gain))
+               self.sounded = time.monotonic()
             # end for each step
             audio = next(chunks, None)
          # end while audio arrives

@@ -68,6 +68,10 @@ VIDEO = ("Today I brought you a platform where people are earning money.",
          "Do not forget to share this with a friend who needs it.")
 
 
+# ----- Over a video it may do the job, ask back or say it missed that
+ANSWERED = r"open_app .*\n|not understood|reply after .*: (?!'IGNORE')"
+
+
 def log_size() -> int:
    """Purpose: remember how far the log has come."""
    return len(C.LOG_FILE.read_text(encoding="utf-8"))
@@ -202,10 +206,10 @@ def over_a_video(app: App, clips: dict, session: Session):
    for _ in range(10):
       room(1.5)
       text = C.LOG_FILE.read_text(encoding="utf-8")[start:]
-      if re.search(r"open_app .*\n|not understood", text):
+      if re.search(ANSWERED, text):
          break
    check("it answers its name over the video",
-         bool(re.search("open_app.*chrome|not understood", text, re.I)), text)
+         bool(re.search(ANSWERED, text)), text)
    until(lambda: not app.speaking, 15)
    session.is_quiet = True
    time.sleep(12)

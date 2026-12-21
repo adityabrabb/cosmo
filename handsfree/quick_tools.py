@@ -3,8 +3,8 @@
 These replace long screenshot-and-click chains. Most are harmless or easy
 to undo. The risky ones wait for a spoken yes, which comes through the
 voice app, so they are offered only when it starts this server (--app).
-There is deliberately no tool that runs commands, starts programs by path,
-deletes for good or sends anything.
+There is deliberately no tool that runs commands, starts programs by path
+or deletes for good.
 """
 import ctypes
 import difflib
@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 import approval
 import constants as C
 import pc_files
+import pc_send
 import pc_system
 from pc_system import tap, user32
 
@@ -338,6 +339,10 @@ APP_TOOLS = {
    "power": (pc_system.power, "Lock, sleep, restart, shut down, or cancel "
              "a shutdown." + ASKS, {"action": choice(
                 "lock", "sleep", "restart", "shutdown", "cancel")}),
+   "send_message": (pc_send.send_message, "Type a message into the empty "
+                    "message box that was clicked, and send it." + ASKS, {
+                       "text": words("The user's own words, unchanged"),
+                       "to": words("Who or what receives it")}),
    "change_voice": (change_voice, "Change the voice you speak with. A new "
                     "one is downloaded first, 63 MB.",
                     {"name": choice(*C.VOICES)}),

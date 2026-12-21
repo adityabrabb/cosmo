@@ -4,7 +4,9 @@ The tool server writes a question file and waits. The voice app reads the
 question aloud and writes the answer it hears. The agent takes no part, so
 it does not approve its own actions.
 """
+import difflib
 import json
+import re
 import time
 import uuid
 
@@ -13,6 +15,7 @@ import constants as C
 QUESTION = C.CONTROL_DIR/"question.json"
 ANSWER = C.CONTROL_DIR/"answer.json"
 REQUEST = C.CONTROL_DIR/"request.json"
+HEARD = C.CONTROL_DIR/"heard.json"
 
 
 def patiently(action):
@@ -47,8 +50,40 @@ def read(path) -> dict:
 
 def clear():
    """Purpose: forget anything left over from an earlier run."""
-   for path in (QUESTION, ANSWER, REQUEST):
+   for path in (QUESTION, ANSWER, REQUEST, HEARD):
       remove(path)
+
+
+def note_heard(text: str):
+   """Purpose: keep the user's latest words for was_said."""
+   lines = [line for line in read(HEARD).get("lines", [])
+            if time.time() - line["at"] < C.SAID_SECONDS]
+   lines.append({"at": time.time(), "text": text})
+   write(HEARD, {"lines": lines[-C.SAID_LINES:]})
+
+
+def was_said(message: str) -> bool:
+   """Purpose: tell whether the user spoke this message, word for word.
+   Small differences pass; words the agent made up do not.
+   """
+   def split(text: str) -> list:
+      return re.findall(r"\w+", text.lower().replace("'", ""))
+   wanted = split(message)
+   lines = [split(line["text"]) for line in read(HEARD).get("lines", [])
+            if time.time() - line["at"] < C.SAID_SECONDS]
+   # ----- A pause may have cut the message in two
+   for said in lines + [a + b for a, b in zip(lines, lines[1:])]:
+      blocks = [b for b in difflib.SequenceMatcher(
+         None, wanted, said, autojunk=False).get_matching_blocks() if b.size]
+      if not blocks:
+         continue
+      found = sum(block.size for block in blocks)
+      spread = blocks[-1].b + blocks[-1].size - blocks[0].b
+      if (found >= C.SAID_SHARE*len(wanted)
+            and spread <= len(wanted)/C.SAID_SHARE + 1):
+         return True
+   # end for each thing said
+   return False
 
 
 def require_yes(question: str):
