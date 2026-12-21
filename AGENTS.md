@@ -1,6 +1,6 @@
 # Instructions for AI agents
 
-Handsfree PC is a Windows voice front end for AI agents, plus an MCP server
+Cosmo is a Windows voice front end for AI agents, plus an MCP server
 with one-step PC tools.
 
 ## Setting it up for a user
@@ -13,7 +13,7 @@ with one-step PC tools.
 4. Ask which agent should answer. If it is not the first one found, copy
    `config.example.toml` to `config.toml` and set `agent`.
 5. Run `python tests/test_tools.py`.
-6. Tell the user to double-click **Handsfree PC** on the desktop. Do not
+6. Tell the user to double-click **Cosmo** on the desktop. Do not
    start it for them: it turns the microphone on.
 
 To give yourself the PC tools without the voice app, run
@@ -33,6 +33,7 @@ Change a user's config only if they asked for it.
   `pc_system.py`. They use only the standard library.
 - `approval.py` carries a question from a tool to the user and back.
 - `speech.py` hears; `voice.py` speaks.
+- `lean.py` keeps memory and processor use low.
 - `constants.py` holds every setting and the agent's rules.
 - To add an agent, subclass `CommandAgent`, provide `command` and `read`,
   and add it to `AGENTS` in `agents.py`.

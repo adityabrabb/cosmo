@@ -1,4 +1,4 @@
-<# Purpose: set up Handsfree PC. Everything goes inside this folder, apart
+<# Purpose: set up Cosmo. Everything goes inside this folder, apart
    from the desktop shortcut and the speech model's shared cache.
 
    -NoGpu       skip the NVIDIA speech libraries (about 1 GB)
@@ -79,13 +79,13 @@ if (-not $NoShortcut) {
    $name = (Split-Path $Python -Leaf) -replace '^python', 'pythonw'
    $desktop = [Environment]::GetFolderPath('Desktop')
    $shell = New-Object -ComObject WScript.Shell
-   $link = $shell.CreateShortcut("$desktop\Handsfree PC.lnk")
+   $link = $shell.CreateShortcut("$desktop\Cosmo.lnk")
    $link.TargetPath = Join-Path (Split-Path $Python) $name
    $link.Arguments = "`"$root\handsfree\app.py`""
    $link.WorkingDirectory = $root
    $link.IconLocation = "$root\handsfree\bloo.ico"
    $link.Save()
-   Write-Host 'Created the desktop shortcut "Handsfree PC".'
+   Write-Host 'Created the desktop shortcut "Cosmo".'
 }
 
 $agents = 'claude', 'codex', 'opencode' |

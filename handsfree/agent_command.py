@@ -117,8 +117,8 @@ class CodexAgent(CommandAgent):
       arguments += ["--json", "--skip-git-repo-check",
                     "--ignore-user-config", "--ignore-rules",
                     "-c", 'sandbox_mode="read-only"']
-      if C.MODEL:
-         arguments += ["--model", C.MODEL]
+      if self.chosen_model:
+         arguments += ["--model", self.chosen_model]
       # ----- JSON strings and lists are also valid TOML values
       for key, value in settings.items():
          arguments += ["-c", f"{key}={json.dumps(value)}"]
@@ -175,8 +175,8 @@ class OpenCodeAgent(CommandAgent):
          }}}
       arguments = [*program("opencode"), "run", "--standalone",
                    "--format", "json", "--agent", "handsfree"]
-      if C.MODEL:
-         arguments += ["--model", C.MODEL]
+      if self.chosen_model:
+         arguments += ["--model", self.chosen_model]
       if self.session_id:
          arguments += ["--session", self.session_id]
       # ----- "--" stops speech from being read as an option
@@ -200,6 +200,11 @@ class OpenCodeAgent(CommandAgent):
                          + (tokens.get("cache") or {}).get("read", 0))
       elif event.get("type") in ("error", "retry"):
          self.log(f"opencode: {line[:300]}")
+         # ----- It would try for minutes, and silence tells nobody why
+         if event.get("attempt", 0) >= C.OPENCODE_TRIES:
+            self.reply = ("OpenCode can't reach its AI model. Check that, or "
+                          "say, run on, and another one.")
+            end_tree(self.process)
 
 
 class CustomAgent(CommandAgent):

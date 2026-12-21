@@ -13,16 +13,18 @@ import layered
 
 
 class Pill:
-   """Purpose: show the state; click to mute, drag to move, X to quit.
+   """Purpose: show the state; click to mute, drag to move, X to quit,
+   right-click to choose the AI.
    His speech bubble, with the X, opens when he needs the user or is
    pointed at.
    """
 
-   def __init__(self, on_mute, on_close):
+   def __init__(self, on_mute, on_close, agents=list):
       self.updates = queue.Queue()
       self.level = 0.0          # how loud the microphone is, 0 to 1
       self.on_mute = on_mute
       self.on_close = on_close
+      self.agents = agents      # returns (name, in use, action) for each
       self.moved = False
       self.hovered = -C.HOVER_SECONDS    # when the mouse was last on him
       self.inside = False
@@ -34,7 +36,7 @@ class Pill:
       self.drawings = np.load(C.APP_DIR/"bloo.npz")
       self.ready = {}           # drawings already in the right size
       self.root = tk.Tk()
-      self.root.title("Handsfree PC")
+      self.root.title("Cosmo")
       self.root.overrideredirect(True)
       self.root.attributes("-topmost", True)
       right, bottom = (round(gap*self.scale) for gap in C.BUDDY_GAP)
@@ -47,6 +49,7 @@ class Pill:
       self.root.bind("<ButtonPress-1>", self._press)
       self.root.bind("<B1-Motion>", self._drag)
       self.root.bind("<ButtonRelease-1>", self._release)
+      self.root.bind("<ButtonRelease-3>", self._menu)
       self.root.bind("<Enter>", lambda event: self._point(True))
       self.root.bind("<Leave>", lambda event: self._point(False))
       self.drawn = None
@@ -83,6 +86,17 @@ class Pill:
          self.on_close()
       else:
          self.on_mute()
+
+   def _menu(self, event):
+      """Purpose: let the user pick which AI answers."""
+      menu = tk.Menu(self.root, tearoff=False)
+      menu.add_command(label="Which AI answers?", state="disabled")
+      menu.ticks = []           # tkinter forgets ticks nobody holds
+      for name, in_use, action in self.agents():
+         menu.ticks.append(tk.BooleanVar(menu, in_use))
+         menu.add_checkbutton(label=name[0].upper() + name[1:],
+                              command=action, variable=menu.ticks[-1])
+      menu.tk_popup(event.x_root, event.y_root)
 
    # ----- What to show
    def show(self, state: str, detail: str = "", tag: str = ""):

@@ -33,6 +33,7 @@ class BaseAgent:
       self.on_reply = on_reply     # for an answer before the last one
       self.progress = ""           # the agent's latest remark mid-job
       self.session_id = None
+      self.chosen_model = C.MODEL  # empty means the agent's default
       self.blocked = False         # DeskDive is paused or stopped
       self.blocked_first = False   # ...and was so before this turn acted
       self.reviewing = False       # DeskDive is showing a Confirm prompt

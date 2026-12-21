@@ -18,6 +18,7 @@ CONFIG_FILE = PROJECT_DIR / "config.toml"
 CONTROL_DIR = RUNTIME_DIR / "control"    # approval questions and answers
 VOICE_FILE = RUNTIME_DIR / "voice.txt"   # the voice chosen by speech
 VOICE_DIR = RUNTIME_DIR / "voices"
+AGENT_FILE = RUNTIME_DIR / "agent.txt"   # the agent chosen while running
 WORK_DIR.mkdir(parents=True, exist_ok=True)
 CONTROL_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -118,6 +119,26 @@ QUIT_PHRASE = re.compile(
    r"|hands free|the voice assistant)(?: down| off)?"
    r"|(?:goodbye|bye|bye bye) (?:assistant|handsfree))"
    r"(?: now| please| completely)*")
+
+OPENCODE_TRIES = 3           # then say that its model does not answer
+
+# ----- Agents: name -> (how we say it, how Whisper may write it)
+AGENT_NAMES = {
+   "claude": ("Claude", {"claude", "cloud", "claud", "clod", "claw"}),
+   "codex": ("Codex", {"codex", "codecs", "codec", "kodex", "code x"}),
+   "opencode": ("OpenCode", {"opencode", "open code", "open", "open codes"}),
+   "local": ("the offline model", {"offline", "the offline", "local",
+                                   "the local", "ollama"}),
+   "custom": ("your own agent", {"my own", "custom", "the custom"}),
+}
+# ----- "Run on Codex", "change your agent to Codex". The app handles these
+# ----- itself, so they work even if the present agent does not answer.
+AGENT_PHRASE = re.compile(
+   r"(?:ok(?:ay)? |hey |please |now |can you |could you |lets )*"
+   r"(?:(?:run|work) (?:on |with |using )?(?P<run>.+?)"
+   r"|(?P<change>change|switch|set) (?:(?:your|the|my) )?(?:ai )?"
+   r"(?:agent|brain|ai|model)(?: (?:over )?to (?P<to>.+?))?)"
+   r"(?: code| cli| agent| model| mode| instead| now| please)*")
 
 # ----- "I'm not talking to you" makes it wait until its name is called
 STANDBY_PHRASE = re.compile(
@@ -316,7 +337,7 @@ BROWSERS = {"chrome": ("chrome.exe", " - Google Chrome"),
             "firefox": ("firefox.exe", "Mozilla Firefox"),
             "brave": ("brave.exe", " - Brave")}
 BLANK_TABS = ("New tab", "New Tab", "Untitled", "about:blank")
-HIDDEN_WINDOWS = {"Handsfree PC", "Program Manager",
+HIDDEN_WINDOWS = {"Cosmo", "Program Manager",
                   "Windows Input Experience"}
 APP_LIST_SECONDS = 10
 APP_SECONDS = 6

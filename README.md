@@ -1,120 +1,130 @@
-# Handsfree PC
+# Cosmo
 
-Talk to your Windows PC and an AI agent does it. No wake word, no key to
-hold, no chat window.
+**Say it, and your Windows PC does it.** Cosmo is a small ice dragon who sits
+in the corner of your screen, listens, and gets things done with the AI you
+already use. No wake word, no key to hold, no chat window.
 
-![Bloo Dango, the small ice dragon in the corner of the screen, in each state](docs/bloo.png)
+![Cosmo's dragon in the corner of the screen, in each state](docs/bloo.png)
 
-- **Works with the agent you have.** Claude Code, Codex, OpenCode, or any
-  command-line agent.
+> "Open my downloads and close everything else."
+> "Search for jazz piano lessons."
+> "Tell Rohan I'm late."
+> "No wait, make that twenty minutes."
+
+- **Works with your AI.** Claude Code, Codex, OpenCode or any other
+  command-line agent, on its own sign-in. Say "run on Codex" to switch.
 - **Works offline too**, with a small model on your PC.
-- **Always listening.** Talk while it works or speaks: it stops, answers, or
-  changes course mid-job.
-- **Its ears and voice run on your PC.** No speech service, nothing to hang.
-- **Quick.** Searches, apps, files, windows and volume take one step instead
-  of a chain of screenshots and clicks.
+- **You can interrupt.** Talk while he works or speaks: he stops, answers or
+  changes course.
 - **Asks first.** Deleting, moving, force-quitting and power need your spoken
-  yes, which the app checks itself.
-- **Sends what you dictate.** "Tell Rohan I'm late" goes out without a second
-  question, but only in your own words. Anything else needs your yes.
-- **Ignores the room.** Talk that is not meant for it gets no answer. Say "I'm
-  not talking to you" and it waits for its name; until then nothing you say
-  is sent or logged. Change the name in `config.toml`.
-- **No extra API key.** It uses the agent's own sign-in and limits.
+  yes, and the app itself checks it.
+- **Knows when you mean him.** Room talk gets no answer. Say "I'm not talking
+  to you" and he waits for his name; until then nothing you say is sent or
+  logged.
+- **Light.** He hears and speaks on your PC, and takes about 350 MB of memory in
+  use, with Claude Code and his tools included.
 
 ## Install
 
-You need Windows 10 or 11, 64-bit Python 3.11 or newer, and one agent that is
-already signed in, or [Ollama](https://ollama.com) for offline use.
+You need Windows 10 or 11, 64-bit Python 3.11 or newer, and one AI agent that
+is already signed in, or [Ollama](https://ollama.com) for offline use.
 
 ```powershell
-git clone https://github.com/adityabrabb/handsfree-pc
-cd handsfree-pc
+git clone https://github.com/adityabrabb/cosmo
+cd cosmo
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
 Or paste this into your agent:
 
-> Clone https://github.com/adityabrabb/handsfree-pc, read AGENTS.md and set
-> it up for me.
+> Clone https://github.com/adityabrabb/cosmo, read AGENTS.md and set it up
+> for me.
 
-Then double-click **Handsfree PC** on the desktop. The first start downloads
-the speech model (0.5 to 1.5 GB) and the voice (63 MB). An NVIDIA GPU makes
-it faster; without one it uses a smaller model on the processor.
+Then double-click **Cosmo** on the desktop. The first start downloads the
+speech model (0.5 to 1.5 GB) and the voice (63 MB). An NVIDIA GPU makes him
+faster; without one he uses a smaller model on the processor.
 
 ## Use
 
-| Do this | To |
+Just talk. These are worth knowing:
+
+| Say | To |
 | --- | --- |
-| Just talk when it says **Listening** | Give it a job |
-| Talk while it speaks | Interrupt it |
-| Say "stop" | Cancel |
-| Say "no wait, ..." | Change your last request |
-| Say "yes" or "no" | Answer when it asks for approval |
-| Say "change your voice to Joe" | Pick another voice |
-| Say "I'm not talking to you" | Make it wait quietly |
-| Say its name, "Cosmo" | Call it back |
-| Say "close yourself" | Quit |
-| Click the little dragon | Mute or unmute |
+| "Stop" | Cancel |
+| "No wait, ..." | Change your last request |
+| "Yes" or "no" | Answer when he asks |
+| "I'm not talking to you" | Make him wait quietly |
+| "Cosmo" | Call him back |
+| "Run on Codex" | Change which AI answers |
+| "Change your voice to Joe" | Change how he sounds |
+| "Close yourself" | Quit |
+
+| With the mouse | To |
+| --- | --- |
 | Point at him | See what he is doing, which AI answers and how fast |
+| Click him | Mute or unmute |
+| Right-click him | Choose the AI |
 | Drag him | Move him |
 | Click the X in his bubble | Quit |
-| Press Ctrl+Enter | Allow an action that shows **Confirm** |
 
-Try "search for jazz piano lessons", "open Calculator and work out 25 times
-4", "turn it up a bit" or "close Notepad". If you use the mouse or keyboard
-while it is clicking, it pauses. Say your next request to carry on.
+If he shows **Your turn**, press Ctrl+Enter to allow that one key press or
+click. If you use the mouse or keyboard while he is clicking, he pauses; say
+your next request to carry on.
 
-## Choose its voice
+## Choose his AI
 
-Set `voice` in `config.toml`, or ask for one by name.
+He starts with the first one he finds. Say "run on Claude", "run on Codex",
+"run on OpenCode" or "run offline", or right-click him. He keeps your choice
+for next time, and stays on the old AI if the new one does not start. Except
+for the offline model, the new AI is told what you just talked about.
 
-Amy (default), Kristin, Joe and Norman are American. Alba, Cori and Alan are
-British. All of them run on your PC. Each is a 63 MB download the first time.
-
-## Choose your agent
-
-It uses the first one it finds. To pick, copy `config.example.toml` to
-`config.toml` and set `agent`.
-
-| Agent | `agent =` | How it runs | Tested |
+| AI | `agent =` | Speed | Tested |
 | --- | --- | --- | --- |
-| Claude Code | `"claude"` | Stays open, so it is the fastest | By voice |
-| Codex | `"codex"` | Starts for each request, which adds seconds | Partly: it misjudged some vague requests |
-| OpenCode | `"opencode"` | Starts for each request | Questions and tools, with a local model |
-| Offline | `"local"` | A small model in Ollama | By voice, with the internet blocked |
-| Anything else | `"custom"` | Any command that takes a prompt and prints a reply | Passing prompts and replies |
+| Claude Code | `"claude"` | Fastest, because it stays open | By voice |
+| Codex | `"codex"` | Some seconds more per request | Partly: it ignored some vague requests |
+| OpenCode | `"opencode"` | Some seconds more per request | Questions and tools, with a local model |
+| Offline | `"local"` | About 2 seconds on a 4 GB graphics card | By voice, with the internet blocked |
+| Anything else | `"custom"` | Depends on the agent | Passing prompts and replies |
 
 ### Offline
 
-Hearing, speaking and the one-step tools need no internet. For the
-thinking part, install Ollama and one small model that can use tools:
+Install Ollama and one small model that can use tools:
 
 ```powershell
 ollama pull qwen3.5:2b    # 2.7 GB
 ```
 
-If there is no internet when Handsfree PC starts, Claude Code and Codex are
-replaced by this model. It uses the smallest suitable one; set `local_model`
-to choose. Start Handsfree PC once online first, so that it can download the
-speech model and the voice.
+If there is no internet when Cosmo starts, this model replaces Claude Code
+and Codex. Start him once online first, so that he can download the speech
+model and the voice.
 
-It was tested with `huihui_ai/qwen3.5-abliterated:2b`, a 1.9 GB variant, on a
-4 GB graphics card: about 2 seconds for most commands. A small model handles
-simple commands, not long jobs. It cannot click, type or see the screen, and it
-makes more mistakes. It still cannot delete, move, force quit or shut down
-without your spoken yes.
+A small model handles simple commands, not long jobs, and makes more mistakes.
+It cannot click, type or see the screen. It still cannot delete, move, force
+quit or shut down without your spoken yes. It was tested with
+`huihui_ai/qwen3.5-abliterated:2b`, a 1.9 GB variant.
 
-### Any other agent
+## Settings
 
-For a custom agent, set `custom_command` and connect the tools as below.
+Copy `config.example.toml` to `config.toml`. Every line is explained there,
+and all are optional: the AI and its model, a custom agent, his name, voice
+and speed, the browser and how sensitive the microphone is.
+
+Voices: Amy (default), Kristin, Joe and Norman are American; Alba, Cori and
+Alan are British. Each is a 63 MB download the first time.
+
+| If he | Then |
+| --- | --- |
+| Cuts you off mid-sentence | Raise `pause_seconds` |
+| Answers background noise | Lower `max_doubt` |
+| Misses what you say | Raise `max_doubt`; `.runtime/last_run.log` shows what he dropped |
+| Interrupts himself | Raise `echo_threshold`, or use headphones |
+| Says "Close the other DeskDive window" | Another copy is running; only one can |
 
 ## Only want the tools?
 
 `handsfree/quick_tools.py` is an MCP server that needs only Python. It gives
 any agent 15 tools for web pages, apps, files, windows, volume, brightness,
-settings and PC status. Tools that need a spoken yes come only with the voice
-app.
+settings and PC status. Tools that need a spoken yes come only with Cosmo.
 
 ```powershell
 python handsfree/connect.py claude   # or codex, or vscode
@@ -151,20 +161,14 @@ when you are not using it.
 ## Good to know
 
 - Windows only.
-- It needs about 1 GB of memory and hardly any processor time while it waits.
-  Offline mode adds about 2 GB of graphics memory.
-- Clicking inside apps is slower than the one-step tools, because the agent
-  looks at the screen after each action.
+- Clicking inside apps is slower than opening, searching or closing, because
+  the AI looks at the screen after each action.
 - Claude Code takes new speech into the job it is doing. Other agents finish
   first, unless you say "stop" or "no wait".
-- Its voice gets no louder than 70% volume would make it, because louder
-  speakers leak into the microphone. If it still interrupts itself, raise
-  `echo_threshold` in `config.toml`, or use headphones.
-- Cut off mid-sentence? Raise `pause_seconds` in `config.toml`.
-- Answers background noise? Lower `max_doubt`. Misses you? Raise it. What it
-  dropped is in `.runtime/last_run.log`.
-- "Close the other DeskDive window" means another copy is running. DeskDive
-  allows one at a time.
+- His voice gets no louder than 70% volume would make it, because louder
+  speakers leak into the microphone.
+- The speech model needs about 1 GB of graphics memory, the offline AI about
+  2 GB more.
 - To uninstall, delete this folder and the desktop shortcut. The speech model
   is in `%USERPROFILE%\.cache\huggingface`.
 

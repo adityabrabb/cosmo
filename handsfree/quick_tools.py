@@ -255,6 +255,14 @@ def change_voice(name: str) -> str:
    return f"Your next reply is spoken by {name}"
 
 
+def change_agent(name: str) -> str:
+   """Purpose: ask the voice app to let another AI answer."""
+   if name not in C.AGENT_NAMES:
+      raise ValueError(f"choose one of: {', '.join(C.AGENT_NAMES)}")
+   approval.write(approval.REQUEST, {"agent": name})
+   return "The app switches after your reply and says so. Reply: Okay."
+
+
 def quit_assistant() -> str:
    """Purpose: ask the voice app to close after this reply."""
    approval.write(approval.REQUEST, {"quit": True})
@@ -346,6 +354,10 @@ APP_TOOLS = {
    "change_voice": (change_voice, "Change the voice you speak with. A new "
                     "one is downloaded first, 63 MB.",
                     {"name": choice(*C.VOICES)}),
+   "change_agent": (change_agent, "Change which AI answers the user, as in "
+                    "'switch to Codex'. Not for opening or showing an app. "
+                    "local is the offline model.",
+                    {"name": choice(*C.AGENT_NAMES)}),
    "quit_assistant": (quit_assistant, "Close this voice assistant itself, "
                       "only when the user asks for that.", {}),
 }

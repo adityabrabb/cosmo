@@ -10,16 +10,18 @@ import threading
 import time
 import traceback
 
+import lean                     # before NumPy
 import numpy as np
 
 import approval
 import constants as C
 from agent_base import deskdive_running, is_ignore
-from agents import choose_agent
+from agents import (choices, choose_agent, installed, make_agent,
+                    obstacle)
 from pill import Pill
 from speech import (Microphone, Segmenter, Transcriber, after_name,
                     is_correction, is_no, is_quit, is_standby, is_stop,
-                    is_yes, plain)
+                    is_yes, plain, wanted_agent)
 from voice import Speaker
 
 
@@ -46,8 +48,10 @@ class App:
       self.shown = None
       self.microphone = Microphone()
       self.agent = None
+      self.next_agent = ""      # the one the user wants to switch to
+      self.switching = False
       self.speaker = None
-      self.pill = Pill(self.toggle_mute, self.close)
+      self.pill = Pill(self.toggle_mute, self.close, self.agent_menu)
 
    def log(self, text: str):
       """Purpose: write one timed line to the log of this run."""
@@ -61,6 +65,17 @@ class App:
    def toggle_mute(self):
       """Purpose: turn listening off or on."""
       self.muted = not self.muted
+
+   def agent_menu(self) -> list:
+      """Purpose: list (name, in use, action) for the menu on the pill."""
+      return [(C.AGENT_NAMES[name][0], name == self.agent.NAME,
+               lambda name=name: self.change_agent(name))
+              for name in installed()] if self.ready else []
+
+   def change_agent(self, name: str):
+      """Purpose: switch once the running request is done."""
+      self.next_agent = name
+      self.requests.put("")     # wakes the worker
 
    def close(self):
       """Purpose: quit and release the mic, the agent and DeskDive."""
@@ -114,11 +129,13 @@ class App:
       self.agent = choose_agent(self.log, self._speak)
       self.agent.start()
       self.speaker = Speaker(self.log)
+      lean.calm_gpu()
       transcriber = Transcriber(self.log)
       self.log(f"speech to text: {transcriber.name}")
       self.microphone.start()
       self._thread(self._work)
       self._thread(self._tick)
+      lean.release_memory()
       self.ready = True
       self.log("ready")
       segmenter = Segmenter()
@@ -235,6 +252,12 @@ class App:
          self.standby = True
          self.log("  standing by")
          self.speaker.say(f"Okay. Say {C.NAME} when you need me.")
+      elif wanted_agent(text) is not None:
+         if wanted_agent(text):
+            self.change_agent(wanted_agent(text))
+         else:
+            self.speaker.say(f"I can run on {choices()}. Say, run on, and "
+                             "the one you want.")
       elif called == "":
          self.speaker.say("Yes?")
       elif is_stop(text):
@@ -285,6 +308,10 @@ class App:
          text = self.requests.get()
          if text is None or self.closing.is_set():
             return
+         if self.next_agent:
+            self._switch()
+         if not text:
+            continue
          self.current = text
          self.replaced = False
          self.begun = begun = time.monotonic()
@@ -302,6 +329,44 @@ class App:
          self.agent.refresh()
       # end while open
 
+   def _switch(self):
+      """Purpose: let another agent answer, or keep the present one."""
+      name, self.next_agent = self.next_agent, ""
+      spoken = C.AGENT_NAMES[name][0]
+      old = self.agent
+      problem = (f"I'm already running on {spoken}." if name == old.NAME
+                 else obstacle(name))
+      if problem:
+         self.speaker.say(problem)
+         return
+      self.switching = True
+      try:
+         new = make_agent(name, self.log, self._speak)
+         new.recent = old.recent
+         # ----- A small model does better without the older exchanges
+         new.notes = "" if name == "local" else new.history()
+         old.stop()             # only one agent may hold DeskDive
+         try:
+            new.start()
+         except Exception as error:
+            self.log(f"could not switch to {name}: {error}")
+            new.stop()
+            old.start()
+            self.speaker.say(f"{spoken} did not start, so I'm staying on "
+                             f"{C.AGENT_NAMES[old.NAME][0]}.")
+            return
+         self.agent = new
+         self.took = 0.0
+         if self.closing.is_set():
+            new.stop()
+            return
+         C.AGENT_FILE.write_text(name, encoding="utf-8")
+         self.log(f"agent: {name}")
+         self.last_reply = f"Now running on {spoken}."
+         self.speaker.say(self.last_reply)
+      finally:
+         self.switching = False
+
    def _speak(self, reply: str):
       """Purpose: say a reply unless the speech was not for us."""
       if is_ignore(reply) and self.called:
@@ -318,6 +383,8 @@ class App:
       approval.remove(approval.REQUEST)
       if "voice" in wanted and self.speaker.use(wanted["voice"]):
          self.log(f"voice: {wanted['voice']}")
+      if wanted.get("agent"):
+         self.change_agent(wanted["agent"])
       if wanted.get("quit"):
          self._thread(self.quit)
 
@@ -384,6 +451,8 @@ class App:
          state = ("standby", f"Say {C.NAME} to wake me")
       elif self.hearing:
          state = ("hearing", "Go on, I'm listening")
+      elif self.switching:
+         state = ("thinking", "Switching to another AI")
       elif self.agent.reviewing:
          state = ("confirm", "Press Ctrl+Enter to allow it")
       elif busy:

@@ -2,7 +2,8 @@
 
 # Which AI answers: "auto", "claude", "codex", "opencode", "local" (offline,
 # through Ollama) or "custom".
-# "auto" uses the first one installed, in that order.
+# "auto" uses the first one installed, in that order. If you switched by voice
+# or by right-click, that choice wins; .runtime/agent.txt holds it.
 agent = "auto"
 
 # Model name as that agent spells it. Leave out for its default

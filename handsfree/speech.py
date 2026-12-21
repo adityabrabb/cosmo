@@ -147,7 +147,7 @@ class Transcriber:
       """
       samples = audio.astype(np.float32)/32768.0
       parts, _ = self.model.transcribe(
-         samples, language=C.LANGUAGE, beam_size=3, vad_filter=True,
+         samples, language=C.LANGUAGE, beam_size=1, vad_filter=True,
          condition_on_previous_text=False, hotwords=hint)
       kept = []
       called = False
@@ -233,6 +233,21 @@ def is_standby(text: str) -> bool:
       re.search(r"\b(not|wasnt|werent)\b", words))
 
 
+def wanted_agent(text: str):
+   """Purpose: return the agent the user wants to switch to.
+   Returns "" if they want another without naming a known one, and None if
+   this is about something else, such as "work on my homework".
+   """
+   found = C.AGENT_PHRASE.fullmatch(plain(text))
+   if not found:
+      return None
+   heard = found["run"] or found["to"]
+   for name, (_, spellings) in C.AGENT_NAMES.items():
+      if heard in spellings:
+         return name
+   return "" if found["change"] else None
+
+
 def after_name(text: str, anywhere=False):
    """Purpose: return what follows the assistant's name.
    Returns None if it was not called: the name must open the sentence, or
@@ -255,7 +270,7 @@ def after_name(text: str, anywhere=False):
       rest = " ".join(words[:-1])
       # ----- "Stop Cosmo" is a call too, comma or not
       if rest.endswith(",") or any(phrase(rest) for phrase in (
-            is_stop, is_yes, is_no, is_quit, is_standby)):
+            is_stop, is_yes, is_no, is_quit, is_standby, wanted_agent)):
          return rest.rstrip(" ,")
    return None
 
