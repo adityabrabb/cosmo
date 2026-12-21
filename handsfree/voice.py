@@ -26,8 +26,9 @@ class Speaker:
       self.lock = threading.Lock()
       self.said = ""
       self.ended = 0.0
-      self.kokoro = None
-      self.voice = saved_voice()
+      self.voice = saved_voice()   # the voice wanted
+      self.loaded = ""             # the voice in memory
+      self.engine = None
       threading.Thread(target=self._run, daemon=True).start()
 
    # ----- What the app calls
@@ -85,10 +86,7 @@ class Speaker:
    # ----- The speaking thread
    def _run(self):
       """Purpose: speak lines one after the other, for ever."""
-      try:
-         self.kokoro = load_kokoro(self.log)
-      except Exception as error:
-         self.log(f"no voice: {error}")
+      self._load()
       while True:
          text = self.lines.get()
          try:
@@ -104,11 +102,22 @@ class Speaker:
                self.cancelled.clear()
       # end for ever
 
+   def _load(self):
+      """Purpose: load the wanted voice; keep the old one if that fails."""
+      if self.loaded == self.voice:
+         return
+      try:
+         self.engine = load_voice(self.voice, self.log)
+         self.loaded = self.voice
+      except Exception as error:
+         self.log(f"cannot use voice {self.voice}: {error}")
+         self.voice = self.loaded or self.voice
+
    def _speak(self, text: str):
       """Purpose: play one line."""
-      if self.kokoro and not self.cancelled.is_set():
-         self._play(ahead(speech(self.kokoro, text, C.VOICES[self.voice]),
-                          self.cancelled))
+      self._load()
+      if self.engine and not self.cancelled.is_set():
+         self._play(speech(self.engine, text))
 
    def _play(self, chunks):
       """Purpose: play audio as it arrives; stop or hold on request."""
@@ -142,73 +151,44 @@ def saved_voice() -> str:
    return name if name in C.VOICES else C.DEFAULT_VOICE
 
 
-def pieces(text: str) -> list:
-   """Purpose: cut text where a speaker would pause.
-   Sound starts once the first piece is ready, so that one is kept short.
-   """
-   found = []
-   for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-      part = ""
-      for clause in re.split(r"(?<=[,;:])\s+", sentence):
-         part = f"{part} {clause}".strip()
-         if len(part) >= C.PIECE_LETTERS:
-            found.append(part)
-            part = ""
-      if part:
-         found.append(part)
-   # end for each sentence
-   return found
+def speech(engine, text: str):
+   """Purpose: yield the audio of each sentence as it is made."""
+   from piper_tts import SynthesisConfig
+   settings = SynthesisConfig(length_scale=1/C.VOICE_SPEED)
+   for chunk in engine.synthesize(text, settings):
+      yield chunk.audio_float_array
 
 
-def speech(kokoro, text: str, name: str):
-   """Purpose: yield the audio of each piece as it is made."""
-   accent = "en-gb" if name.startswith("b") else "en-us"
-   for piece in pieces(text):
-      audio = kokoro.create(piece, voice=name, speed=C.VOICE_SPEED,
-                            lang=accent)[0].astype(np.float32)
-      # ----- Some voices exceed full scale, which would crackle
-      yield audio/max(1.0, float(np.abs(audio).max()))
-
-
-def ahead(chunks, cancelled):
-   """Purpose: make the next piece while this one plays, so no gaps."""
-   ready = queue.Queue()
-
-   def make():
-      try:
-         for audio in chunks:
-            if cancelled.is_set():
-               break
-            ready.put(audio)
-      finally:
-         ready.put(None)
-
-   threading.Thread(target=make, daemon=True).start()
-   audio = ready.get()
-   while audio is not None:
-      yield audio
-      audio = ready.get()
-
-
-def load_kokoro(log):
-   """Purpose: open the offline voice; download it if it is missing."""
-   from kokoro_onnx import Kokoro
-   C.KOKORO_DIR.mkdir(parents=True, exist_ok=True)
-   for name, digest in C.KOKORO_FILES.items():
-      path = C.KOKORO_DIR/name
+def load_voice(name: str, log):
+   """Purpose: open a voice; download it first if it is missing."""
+   from piper_tts import PiperVoice
+   C.VOICE_DIR.mkdir(parents=True, exist_ok=True)
+   folder, digest = C.VOICES[name]
+   language, person = folder.split("/")
+   file = f"{language}-{person}-medium.onnx"
+   # ----- The model comes last: if it is there, its settings are too
+   for wanted in (f"{file}.json", file):
+      path = C.VOICE_DIR/wanted
       if path.exists():
          continue
-      log(f"downloading {name}")
+      log(f"downloading {wanted}")
       part = path.with_suffix(".part")
-      urllib.request.urlretrieve(f"{C.KOKORO_URL}/{name}", part)
-      with open(part, "rb") as file:
-         matches = hashlib.file_digest(file, "sha256").hexdigest() == digest
-      if not matches:
+      urllib.request.urlretrieve(
+         f"{C.VOICE_URL}/{folder}/medium/{wanted}", part)
+      if wanted == file and file_digest(part) != digest:
          part.unlink()
-         raise RuntimeError(f"{name} does not match its checksum")
-      part.rename(path)
+         raise RuntimeError(f"{wanted} does not match its checksum")
+      part.replace(path)
    # end for each file
-   kokoro = Kokoro(*(str(C.KOKORO_DIR/name) for name in C.KOKORO_FILES))
+   engine = PiperVoice.load(C.VOICE_DIR/file)
+   if engine.config.sample_rate != C.VOICE_RATE:
+      raise RuntimeError(f"{name} has an unexpected sample rate")
    # ----- The first use is slow, so do it before it matters
-   kokoro.create("Ready.", voice=C.VOICES[C.DEFAULT_VOICE])
-   return kokoro
+   list(speech(engine, "Ready."))
+   return engine
+
+
+def file_digest(path) -> str:
+   """Purpose: return a file's SHA-256 checksum."""
+   with open(path, "rb") as file:
+      return hashlib.file_digest(file, "sha256").hexdigest()

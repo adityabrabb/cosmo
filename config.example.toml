@@ -19,10 +19,10 @@ agent = "auto"
 # "default", "chrome", "edge", "firefox" or "brave"
 browser = "default"
 
-# How it sounds: heart, bella, nicole, sarah, michael, fenrir, puck, emma,
-# isabella or george. All run on this computer.
-voice = "heart"
-voice_speed = 1.05
+# How it sounds: amy, kristin, joe, norman, alba, cori or alan. All run on
+# this computer; each is a 63 MB download the first time.
+voice = "amy"
+voice_speed = 1.0
 voice_volume = 1.0
 
 # Language you speak, as a two-letter code.
@@ -30,6 +30,10 @@ language = "en"
 
 # Seconds of silence that end a sentence. Raise it if you get cut off.
 pause_seconds = 0.7
+
+# How doubtful speech may be, 0 to 1. Lower it if it answers noise, raise it
+# if it misses you. .runtime/last_run.log shows what was dropped.
+max_doubt = 0.2
 
 # Lower it if quiet speech is missed, raise it if noise is picked up.
 mic_threshold = 250

@@ -109,7 +109,7 @@ class App:
       self.agent = choose_agent(self.log, self._speak)
       self.agent.start()
       self.speaker = Speaker(self.log)
-      transcriber = Transcriber()
+      transcriber = Transcriber(self.log)
       self.log(f"speech to text: {transcriber.name}")
       self.microphone.start()
       self._thread(self._work)

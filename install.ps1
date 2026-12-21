@@ -92,4 +92,4 @@ $agents = 'claude', 'codex', 'opencode' |
    Where-Object { Get-Command $_ -ErrorAction SilentlyContinue }
 if ($agents) { Write-Host "Agents found: $($agents -join ', ')" }
 else { Write-Host 'No agent found yet. See the README for the choices.' }
-Write-Host 'Done. The first start downloads the speech model and the voice (1 to 2 GB).'
+Write-Host 'Done. The first start downloads the speech model and the voice (0.6 to 1.6 GB).'

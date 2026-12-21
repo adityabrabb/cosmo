@@ -7,7 +7,7 @@ with one-step PC tools.
 
 1. Check that this is Windows with 64-bit Python 3.11 or newer.
 2. Tell the user what will be downloaded: Python packages, DeskDive (6 MB),
-   on first start the speech model (0.5 to 1.5 GB) and the voice (354 MB),
+   on first start the speech model (0.5 to 1.5 GB) and the voice (63 MB),
    and, with an NVIDIA GPU, about 1 GB of libraries. `-NoGpu` skips those.
 3. Run `powershell -ExecutionPolicy Bypass -File install.ps1`.
 4. Ask which agent should answer. If it is not the first one found, copy

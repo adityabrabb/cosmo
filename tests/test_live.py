@@ -18,6 +18,7 @@ import numpy as np
 
 from test_voice import C, App, check, failures, wait_log
 from test_odd_requests import Session, spoken
+import voice
 from quick_tools import WM_CLOSE, user32, windows
 
 LONG = ("Here is a long story about a lighthouse keeper who painted every "
@@ -36,7 +37,7 @@ SPEECH = {
    "hunt": "Search my files for the word invoice, then for poster, then for "
            "holiday, then for resume, one at a time, and tell me which had "
            "the most.",
-   "voice": "Change your voice to George.",
+   "voice": "Change your voice to Joe.",
    "quit": "Okay, close yourself now.",
 }
 
@@ -162,7 +163,7 @@ def main() -> int:
    banana = Path.home()/"Downloads"/"banana test"
    banana.mkdir(exist_ok=False)
    (banana/"keep me.txt").write_text("still here")
-   voice = (C.VOICE_FILE.read_text(encoding="utf-8")
+   chosen = (C.VOICE_FILE.read_text(encoding="utf-8")
             if C.VOICE_FILE.exists() else None)
    with tempfile.TemporaryDirectory() as folder:
       clips = {key: spoken(text, "David", 0, Path(folder)/f"{key}.wav")
@@ -170,6 +171,9 @@ def main() -> int:
    if C.AGENT == "local":
       cut_internet()
    before = set(windows())
+   # ----- Changing the voice must not download one just for a test
+   real = voice.load_voice
+   voice.load_voice = lambda name, log: real(C.DEFAULT_VOICE, log)
    app = App()
    app.microphone.start = lambda: None
    play = Session(app, clips).play
@@ -183,7 +187,7 @@ def main() -> int:
          start = log_size()
          play(clips["voice"])
          text = wait_log(r"reply after .*\n", start)
-         check("changes its voice when asked", "voice: george" in text)
+         check("changes its voice when asked", "voice: joe" in text)
          until(lambda: not app.speaking, 20)
          play(clips["quit"])
          check("'close yourself' ends the app",
@@ -199,10 +203,10 @@ def main() -> int:
    for window, title in windows().items():
       if window not in before and title.endswith("File Explorer"):
          user32.PostMessageW(window, WM_CLOSE, 0, 0)
-   if voice is None:
+   if chosen is None:
       C.VOICE_FILE.unlink(missing_ok=True)
    else:
-      C.VOICE_FILE.write_text(voice, encoding="utf-8")
+      C.VOICE_FILE.write_text(chosen, encoding="utf-8")
    if banana.exists():
       (banana/"keep me.txt").unlink()
       banana.rmdir()

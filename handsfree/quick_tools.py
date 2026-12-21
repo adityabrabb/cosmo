@@ -338,7 +338,8 @@ APP_TOOLS = {
    "power": (pc_system.power, "Lock, sleep, restart, shut down, or cancel "
              "a shutdown." + ASKS, {"action": choice(
                 "lock", "sleep", "restart", "shutdown", "cancel")}),
-   "change_voice": (change_voice, "Change the voice you speak with.",
+   "change_voice": (change_voice, "Change the voice you speak with. A new "
+                    "one is downloaded first, 63 MB.",
                     {"name": choice(*C.VOICES)}),
    "quit_assistant": (quit_assistant, "Close this voice assistant itself, "
                       "only when the user asks for that.", {}),

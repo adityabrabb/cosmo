@@ -35,7 +35,7 @@ Or paste this into your agent:
 > it up for me.
 
 Then double-click **Handsfree PC** on the desktop. The first start downloads
-the speech model (0.5 to 1.5 GB) and the voice (354 MB). An NVIDIA GPU makes
+the speech model (0.5 to 1.5 GB) and the voice (63 MB). An NVIDIA GPU makes
 it faster; without one it uses a smaller model on the processor.
 
 ## Use
@@ -47,7 +47,7 @@ it faster; without one it uses a smaller model on the processor.
 | Say "stop" | Cancel |
 | Say "no wait, ..." | Change your last request |
 | Say "yes" or "no" | Answer when it asks for approval |
-| Say "change your voice to Emma" | Pick another voice |
+| Say "change your voice to Joe" | Pick another voice |
 | Say "close yourself" | Quit |
 | Click the pill | Mute or unmute |
 | Press Ctrl+Enter | Allow an action that shows **Confirm** |
@@ -61,8 +61,8 @@ while it is clicking, it pauses. Say your next request to carry on.
 
 Set `voice` in `config.toml`, or ask for one by name.
 
-Heart (default), Bella, Nicole, Sarah, Michael, Fenrir and Puck are American.
-Emma, Isabella and George are British. All of them run on your PC.
+Amy (default), Kristin, Joe and Norman are American. Alba, Cori and Alan are
+British. All of them run on your PC. Each is a 63 MB download the first time.
 
 ## Choose your agent
 
@@ -146,6 +146,8 @@ when you are not using it.
   first, unless you say "stop" or "no wait".
 - On a PC whose microphone hears its own speakers, headphones work best.
 - Cut off mid-sentence? Raise `pause_seconds` in `config.toml`.
+- Answers background noise? Lower `max_doubt`. Misses you? Raise it. What it
+  dropped is in `.runtime/last_run.log`.
 - "Close the other DeskDive window" means another copy is running. DeskDive
   allows one at a time.
 - To uninstall, delete this folder and the desktop shortcut. The speech model
@@ -156,7 +158,8 @@ when you are not using it.
 [DeskDive](https://github.com/lymvista/DeskDive) (MIT or Apache-2.0) is
 downloaded by the installer, not included here. Speech recognition is
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper). The voices are
-[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). This project is not
-affiliated with any of them, or with any agent it works with.
+[Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0), installed
+separately by pip. This project is not affiliated with any of them, or with any
+agent it works with.
 
 MIT licensed.

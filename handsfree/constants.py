@@ -17,7 +17,7 @@ DESKDIVE_CONFIG = APP_DIR / "deskdive.toml"
 CONFIG_FILE = PROJECT_DIR / "config.toml"
 CONTROL_DIR = RUNTIME_DIR / "control"    # approval questions and answers
 VOICE_FILE = RUNTIME_DIR / "voice.txt"   # the voice chosen by speech
-KOKORO_DIR = RUNTIME_DIR / "kokoro"
+VOICE_DIR = RUNTIME_DIR / "voices"
 WORK_DIR.mkdir(parents=True, exist_ok=True)
 CONTROL_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -45,32 +45,46 @@ PEEK_VOICED_SECONDS = 1.6    # ...if this little was said
 BARGE_IN_SECONDS = 0.4       # this much sound pauses the reply
 NOISE_CHECK_SECONDS = 1.0    # then it carries on if that was no speech
 
-# ----- Voices, all made on this computer
-VOICES = {"heart": "af_heart", "bella": "af_bella", "nicole": "af_nicole",
-          "sarah": "af_sarah", "michael": "am_michael",
-          "fenrir": "am_fenrir", "puck": "am_puck", "emma": "bf_emma",
-          "isabella": "bf_isabella", "george": "bm_george"}
-DEFAULT_VOICE = "heart"
-VOICE = str(_user.get("voice", DEFAULT_VOICE)).lower()
-VOICE_SPEED = _user.get("voice_speed", 1.05)
-VOICE_VOLUME = _user.get("voice_volume", 1.0)   # 0 to 1
-VOICE_RATE = 24000           # samples per second
-GOODBYE_SECONDS = 6
-PIECE_LETTERS = 25           # speech is made in pieces of at least this
-KOKORO_URL = ("https://github.com/thewh1teagle/kokoro-onnx/releases/"
-              "download/model-files-v1.0")
-KOKORO_FILES = {
-   "kokoro-v1.0.onnx":
-      "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
-   "voices-v1.0.bin":
-      "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+# ----- Voices, all made on this computer by Piper: name -> (folder, SHA-256)
+# ----- of a 63 MB model, downloaded the first time it is chosen
+VOICES = {
+   "amy": ("en_US/amy",
+      "cf9ccdec59f05adee47173f6fb4d89e8b0c5f30c178748d2572fe4efd1d2724c"),
+   "kristin": ("en_US/kristin",
+      "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4"),
+   "joe": ("en_US/joe",
+      "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2"),
+   "norman": ("en_US/norman",
+      "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71"),
+   "alba": ("en_GB/alba",
+      "1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7"),
+   "cori": ("en_GB/cori",
+      "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995"),
+   "alan": ("en_GB/alan",
+      "149984ff0aedb53d9d5a0051f5ce5d0532bca5237d7a8f16ec624d4d98904dd1"),
 }
+VOICE_URL = ("https://huggingface.co/rhasspy/piper-voices/resolve/"
+             "496a42ec36e99a5b544de784a102fbbb35b9967d/en")
+DEFAULT_VOICE = "amy"
+VOICE = str(_user.get("voice", DEFAULT_VOICE)).lower()
+VOICE_SPEED = _user.get("voice_speed", 1.0)
+VOICE_VOLUME = _user.get("voice_volume", 1.0)   # 0 to 1
+VOICE_RATE = 22050           # samples per second
+GOODBYE_SECONDS = 6
 
 # ----- Speech to text: (device, precision, model), tried in order
 WHISPER_CHOICES = (("cuda", "int8_float16", "medium"),
                    ("cpu", "int8", "small"))
 LANGUAGE = _user.get("language", "en")
-MAX_NO_SPEECH = 0.6          # above this Whisper probably heard noise
+# ----- Whisper's own doubt that it heard speech. Measured: clear speech up
+# ----- to 0.17, noise and distant chatter from 0.25 (tests/test_hearing.py)
+MAX_NO_SPEECH = _user.get("max_doubt", 0.2)
+MAX_DOUBT_STOP = 0.5         # better to stop once too often
+MIN_CONFIDENCE = -1.0        # average log-probability of the words
+# ----- What Whisper invents from faint noise, and nobody needs answered
+INVENTED = {"you", "thank you", "thank you very much", "thanks", "welcome",
+            "youre welcome", "thanks for watching", "bye", "bye bye",
+            "thank you for watching", "so", "oh", "hmm", "um", "uh"}
 STOP_WORDS = {"stop", "stop it", "cancel", "stop stop", "stop now"}
 # ----- Said while it works, these replace the request it is working on
 CORRECTIONS = ("no", "wait", "actually", "i mean", "sorry", "scratch that",

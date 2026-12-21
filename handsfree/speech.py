@@ -95,7 +95,8 @@ class Microphone:
 class Transcriber:
    """Purpose: turn audio into text on this computer with Whisper."""
 
-   def __init__(self):
+   def __init__(self, log=lambda text: None):
+      self.log = log
       add_cuda_folders()
       from ctranslate2 import get_cuda_device_count
       from faster_whisper import WhisperModel
@@ -119,13 +120,26 @@ class Transcriber:
       raise RuntimeError(f"Speech to text failed: {last_error}")
 
    def text(self, audio: np.ndarray) -> str:
-      """Purpose: return the words in the audio, or an empty string."""
+      """Purpose: return the words in the audio, or an empty string.
+      Whisper turns noise into words too, so doubtful ones are dropped.
+      """
       samples = audio.astype(np.float32)/32768.0
       parts, _ = self.model.transcribe(
          samples, language=C.LANGUAGE, beam_size=3, vad_filter=True,
          condition_on_previous_text=False)
-      return " ".join(p.text.strip() for p in parts
-                      if p.no_speech_prob < C.MAX_NO_SPEECH).strip()
+      kept = []
+      for part in parts:
+         words = part.text.strip()
+         limit = C.MAX_DOUBT_STOP if is_stop(words) else C.MAX_NO_SPEECH
+         if (part.no_speech_prob > limit
+               or part.avg_logprob < C.MIN_CONFIDENCE
+               or plain(words) in C.INVENTED):
+            self.log(f"not clear speech: {words!r} (doubt "
+                     f"{part.no_speech_prob:.2f}, "
+                     f"confidence {part.avg_logprob:.2f})")
+         else:
+            kept.append(words)
+      return " ".join(kept)
 
 
 def open_model(model_class, size: str, device: str, precision: str):

@@ -1,10 +1,9 @@
-"""Purpose: check, in silence, that every voice makes clean audio.
+"""Purpose: check, in silence, that the voice makes clean audio.
 
 Usage: python tests/test_audio.py
 Plays nothing.
 """
 import sys
-import threading
 import time
 from pathlib import Path
 
@@ -45,27 +44,26 @@ def clean(audio: np.ndarray) -> bool:
 
 
 def main() -> int:
-   """Purpose: check every voice, then how soon and how smoothly it talks."""
-   kokoro = voice.load_kokoro(print)
-   for key, name in C.VOICES.items():
-      audio = np.concatenate(list(voice.speech(kokoro, TEXT, name)))
-      check(f"{key} is clean", clean(audio), sound(audio))
+   """Purpose: check the voice, then how soon and how smoothly it talks."""
+   begun = time.monotonic()
+   engine = voice.load_voice(C.DEFAULT_VOICE, print)
+   print(f"loaded in {time.monotonic() - begun:.1f}s")
+   audio = np.concatenate(list(voice.speech(engine, TEXT)))
+   check(f"{C.DEFAULT_VOICE} is clean", clean(audio), sound(audio))
    check("a broken signal would be caught",
          not clean(np.clip(audio*32768, -1, 1)))
 
    begun = time.monotonic()
    ends = None                  # when the audio made so far runs out
    gaps = 0.0
-   for audio in voice.ahead(
-         voice.speech(kokoro, LONG, C.VOICES[C.DEFAULT_VOICE]),
-         threading.Event()):
+   for audio in voice.speech(engine, LONG):
       now = time.monotonic()
       if ends is None:
          first = now - begun
          ends = now
       gaps += max(0.0, now - ends)
       ends = max(ends, now) + len(audio)/C.VOICE_RATE
-   check("starts within 1.5 seconds", first < 1.5, f"{first:.2f}s")
+   check("starts within a second", first < 1, f"{first:.2f}s")
    check("no gaps in a long reply", gaps < 0.2, f"{gaps:.2f}s")
    return failures
 
