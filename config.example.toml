@@ -19,9 +19,8 @@ agent = "auto"
 # "default", "chrome", "edge", "firefox" or "brave"
 browser = "default"
 
-# How it sounds. Offline: heart, bella, michael, fenrir, george, isabella.
-# Online (reply text goes to Microsoft): ava, andrew, brian, emma, jenny,
-# aria, michelle, libby, ryan, sonia, natasha, emily, molly, neerja, prabhat.
+# How it sounds: heart, bella, nicole, sarah, michael, fenrir, puck, emma,
+# isabella or george. All run on this computer.
 voice = "heart"
 voice_speed = 1.05
 voice_volume = 1.0

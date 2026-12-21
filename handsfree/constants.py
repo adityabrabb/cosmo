@@ -42,42 +42,21 @@ MIN_VOICED_SECONDS = 0.25    # shorter sounds are clicks and coughs
 MAX_SPEECH_SECONDS = 25.0
 PEEK_SILENCE_SECONDS = 0.3   # check for "stop" or "yes" this early
 PEEK_VOICED_SECONDS = 1.6    # ...if this little was said
-BARGE_IN_SECONDS = 0.3       # this much speech pauses the reply
+BARGE_IN_SECONDS = 0.4       # this much sound pauses the reply
+NOISE_CHECK_SECONDS = 1.0    # then it carries on if that was no speech
 
-# ----- Voices: name -> (engine, id). Online ones send the reply text to
-# ----- Microsoft; offline ones run on this computer.
-VOICES = {
-   "ava": ("online", "en-US-AvaMultilingualNeural"),
-   "andrew": ("online", "en-US-AndrewMultilingualNeural"),
-   "brian": ("online", "en-US-BrianMultilingualNeural"),
-   "emma": ("online", "en-US-EmmaMultilingualNeural"),
-   "jenny": ("online", "en-US-JennyNeural"),
-   "aria": ("online", "en-US-AriaNeural"),
-   "michelle": ("online", "en-US-MichelleNeural"),
-   "libby": ("online", "en-GB-LibbyNeural"),
-   "ryan": ("online", "en-GB-RyanNeural"),
-   "sonia": ("online", "en-GB-SoniaNeural"),
-   "natasha": ("online", "en-AU-NatashaNeural"),
-   "emily": ("online", "en-IE-EmilyNeural"),
-   "molly": ("online", "en-NZ-MollyNeural"),
-   "neerja": ("online", "en-IN-NeerjaExpressiveNeural"),
-   "prabhat": ("online", "en-IN-PrabhatNeural"),
-   "heart": ("offline", "af_heart"),
-   "bella": ("offline", "af_bella"),
-   "michael": ("offline", "am_michael"),
-   "fenrir": ("offline", "am_fenrir"),
-   "george": ("offline", "bm_george"),
-   "isabella": ("offline", "bf_isabella"),
-}
-OFFLINE_VOICE = "george"     # used when the online service fails
-VOICE = str(_user.get("voice", "heart")).lower()
+# ----- Voices, all made on this computer
+VOICES = {"heart": "af_heart", "bella": "af_bella", "nicole": "af_nicole",
+          "sarah": "af_sarah", "michael": "am_michael",
+          "fenrir": "am_fenrir", "puck": "am_puck", "emma": "bf_emma",
+          "isabella": "bf_isabella", "george": "bm_george"}
+DEFAULT_VOICE = "heart"
+VOICE = str(_user.get("voice", DEFAULT_VOICE)).lower()
 VOICE_SPEED = _user.get("voice_speed", 1.05)
 VOICE_VOLUME = _user.get("voice_volume", 1.0)   # 0 to 1
-VOICE_RATE = 24000           # samples per second of both engines
-VOICE_HEDGE_SECONDS = 1.5    # then try a second connection
-VOICE_WAIT_SECONDS = 3       # then the offline voice takes over
-VOICE_RETRY_SECONDS = 30
-VOICE_BUFFER_SECONDS = 0.5   # audio in hand before playing starts
+VOICE_RATE = 24000           # samples per second
+GOODBYE_SECONDS = 6
+PIECE_LETTERS = 25           # speech is made in pieces of at least this
 KOKORO_URL = ("https://github.com/thewh1teagle/kokoro-onnx/releases/"
               "download/model-files-v1.0")
 KOKORO_FILES = {

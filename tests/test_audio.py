@@ -1,10 +1,11 @@
 """Purpose: check, in silence, that every voice makes clean audio.
 
 Usage: python tests/test_audio.py
-Compares the streamed online voice with a trusted decoder. Plays nothing.
+Plays nothing.
 """
-import io
 import sys
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,9 @@ import constants as C
 import voice
 
 TEXT = "I found your downloads folder. Want me to open the newest file?"
+LONG = ("I can open apps, websites and files, manage windows, control music, "
+        "volume and brightness, change settings, take screenshots, search "
+        "the web, click and type for you, and lock or shut down the PC.")
 failures = 0
 
 
@@ -40,38 +44,29 @@ def clean(audio: np.ndarray) -> bool:
    return 0.1 < peak <= 1.0 and 0.01 < loudness < 0.3 and hiss < 0.1
 
 
-def trusted(name: str) -> np.ndarray:
-   """Purpose: decode the same speech with faster-whisper's decoder."""
-   import edge_tts
-   from faster_whisper.audio import decode_audio
-   rate = f"{round((C.VOICE_SPEED - 1)*100):+d}%"
-   speech = edge_tts.Communicate(TEXT, name, rate=rate).stream_sync()
-   data = b"".join(p["data"] for p in speech if p["type"] == "audio")
-   return decode_audio(io.BytesIO(data), sampling_rate=C.VOICE_RATE)
-
-
 def main() -> int:
-   """Purpose: check one online and one offline voice."""
-   name = C.VOICES["ava"][1]
-   try:
-      ours = np.concatenate(list(voice.buffered(
-         voice.online_audio(TEXT, name))))
-      theirs = trusted(name)
-   except Exception as error:
-      print(f"SKIP  online voice unreachable: {error}")
-   else:
-      check("online voice is clean", clean(ours), sound(ours))
-      same = min(len(ours), len(theirs))
-      match = np.corrcoef(ours[:same], theirs[:same])[0, 1]
-      check("online voice matches a trusted decoder", match > 0.95,
-            f"{match:.3f}")
+   """Purpose: check every voice, then how soon and how smoothly it talks."""
    kokoro = voice.load_kokoro(print)
-   for key in ("heart", "george"):
-      audio = np.concatenate(list(voice.offline_audio(
-         kokoro, TEXT, C.VOICES[key][1])))
-      check(f"offline voice {key} is clean", clean(audio), sound(audio))
-   check("the broken signal would be caught",
+   for key, name in C.VOICES.items():
+      audio = np.concatenate(list(voice.speech(kokoro, TEXT, name)))
+      check(f"{key} is clean", clean(audio), sound(audio))
+   check("a broken signal would be caught",
          not clean(np.clip(audio*32768, -1, 1)))
+
+   begun = time.monotonic()
+   ends = None                  # when the audio made so far runs out
+   gaps = 0.0
+   for audio in voice.ahead(
+         voice.speech(kokoro, LONG, C.VOICES[C.DEFAULT_VOICE]),
+         threading.Event()):
+      now = time.monotonic()
+      if ends is None:
+         first = now - begun
+         ends = now
+      gaps += max(0.0, now - ends)
+      ends = max(ends, now) + len(audio)/C.VOICE_RATE
+   check("starts within 1.5 seconds", first < 1.5, f"{first:.2f}s")
+   check("no gaps in a long reply", gaps < 0.2, f"{gaps:.2f}s")
    return failures
 
 

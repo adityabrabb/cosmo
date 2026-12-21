@@ -13,10 +13,6 @@ import constants as C
 STEP = round(C.VOICE_RATE*0.05)        # play 50 ms at a time
 
 
-class NoSound(Exception):
-   """Purpose: the online voice gave nothing before its time limit."""
-
-
 class Speaker:
    """Purpose: speak queued lines on a background thread."""
 
@@ -28,10 +24,8 @@ class Speaker:
       self.playing.set()
       self.pending = 0
       self.lock = threading.Lock()
-      self.loading = threading.Lock()
       self.said = ""
       self.ended = 0.0
-      self.online_after = 0.0
       self.kokoro = None
       self.voice = saved_voice()
       threading.Thread(target=self._run, daemon=True).start()
@@ -91,12 +85,10 @@ class Speaker:
    # ----- The speaking thread
    def _run(self):
       """Purpose: speak lines one after the other, for ever."""
-      # ----- The offline voice needs memory, so it loads only if used
-      if C.VOICES[self.voice][0] == "offline":
-         self._offline()
-      else:
-         # ----- Loaded now, or the first reply would wait for them
-         import av, edge_tts   # noqa: E401, F401
+      try:
+         self.kokoro = load_kokoro(self.log)
+      except Exception as error:
+         self.log(f"no voice: {error}")
       while True:
          text = self.lines.get()
          try:
@@ -113,35 +105,10 @@ class Speaker:
       # end for ever
 
    def _speak(self, text: str):
-      """Purpose: play one line, falling back to the offline voice."""
-      engine, name = C.VOICES[self.voice]
-      if engine == "online" and time.monotonic() >= self.online_after:
-         try:
-            self._play(buffered(online_audio(text, name, self._get_ready)))
-            return
-         except NoSound as error:
-            # ----- Do not make the user wait for it again right away
-            self.online_after = time.monotonic() + C.VOICE_RETRY_SECONDS
-            self.log(f"online voice failed, using offline: {error}")
-      if engine == "online":
-         name = C.VOICES[C.OFFLINE_VOICE][1]
-      kokoro = self._offline()
-      if kokoro and not self.cancelled.is_set():
-         self._play(offline_audio(kokoro, text, name))
-
-   def _get_ready(self):
-      """Purpose: load the offline voice while the online one is slow."""
-      threading.Thread(target=self._offline, daemon=True).start()
-
-   def _offline(self):
-      """Purpose: return the offline voice, loading it the first time."""
-      with self.loading:
-         if not self.kokoro:
-            try:
-               self.kokoro = load_kokoro(self.log)
-            except Exception as error:
-               self.log(f"offline voice unavailable: {error}")
-         return self.kokoro
+      """Purpose: play one line."""
+      if self.kokoro and not self.cancelled.is_set():
+         self._play(ahead(speech(self.kokoro, text, C.VOICES[self.voice]),
+                          self.cancelled))
 
    def _play(self, chunks):
       """Purpose: play audio as it arrives; stop or hold on request."""
@@ -172,94 +139,55 @@ def saved_voice() -> str:
    name = C.VOICE
    if C.VOICE_FILE.exists():
       name = C.VOICE_FILE.read_text(encoding="utf-8").strip()
-   return name if name in C.VOICES else C.OFFLINE_VOICE
+   return name if name in C.VOICES else C.DEFAULT_VOICE
 
 
-def offline_audio(kokoro, text: str, name: str):
-   """Purpose: yield audio made on this computer, one sentence at a time."""
-   accent = "en-gb" if name.startswith("b") else "en-us"
+def pieces(text: str) -> list:
+   """Purpose: cut text where a speaker would pause.
+   Sound starts once the first piece is ready, so that one is kept short.
+   """
+   found = []
    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-      if sentence:
-         yield kokoro.create(sentence, voice=name, speed=C.VOICE_SPEED,
-                             lang=accent)[0]
+      part = ""
+      for clause in re.split(r"(?<=[,;:])\s+", sentence):
+         part = f"{part} {clause}".strip()
+         if len(part) >= C.PIECE_LETTERS:
+            found.append(part)
+            part = ""
+      if part:
+         found.append(part)
+   # end for each sentence
+   return found
 
 
-def online_audio(text: str, name: str, on_slow=lambda: None):
-   """Purpose: yield audio from Microsoft's voice service as it streams.
-   Now and then a connection hangs. A second one then races it, and the
-   first to answer is used. Raises NoSound if neither does in time.
-   """
-   import av
-   data = queue.Queue()
-   fetch_speech(text, name, data, 1)
-   decoder = av.CodecContext.create("mp3", "r")
-   begun = time.monotonic()
-   tries = 1
-   winner = 0
-   while True:
-      wait = C.VOICE_WAIT_SECONDS
-      if not winner:
-         limit = C.VOICE_HEDGE_SECONDS if tries == 1 else wait
-         wait = max(0.0, begun + limit - time.monotonic())
+def speech(kokoro, text: str, name: str):
+   """Purpose: yield the audio of each piece as it is made."""
+   accent = "en-gb" if name.startswith("b") else "en-us"
+   for piece in pieces(text):
+      audio = kokoro.create(piece, voice=name, speed=C.VOICE_SPEED,
+                            lang=accent)[0].astype(np.float32)
+      # ----- Some voices exceed full scale, which would crackle
+      yield audio/max(1.0, float(np.abs(audio).max()))
+
+
+def ahead(chunks, cancelled):
+   """Purpose: make the next piece while this one plays, so no gaps."""
+   ready = queue.Queue()
+
+   def make():
       try:
-         source, part = data.get(timeout=wait)
-      except queue.Empty:
-         source, part = winner, TimeoutError("no answer in time")
-      if winner and source != winner:
-         continue
-      if isinstance(part, bytes):
-         winner = source
-         for packet in decoder.parse(part):
-            for frame in decoder.decode(packet):
-               yield to_float(frame.to_ndarray()[0])
-      elif winner:
-         return
-      elif tries == 1:
-         tries = 2
-         on_slow()
-         fetch_speech(text, name, data, 2)
-      else:
-         raise NoSound(f"{type(part).__name__}: {str(part)[:80]}")
-   # end while audio arrives
+         for audio in chunks:
+            if cancelled.is_set():
+               break
+            ready.put(audio)
+      finally:
+         ready.put(None)
 
-
-def fetch_speech(text: str, name: str, data: queue.Queue, source: int):
-   """Purpose: stream speech into a queue from a background thread.
-   Puts (source, bytes) for audio, then (source, None) or an exception.
-   """
-   import edge_tts
-
-   def fetch():
-      try:
-         rate = f"{round((C.VOICE_SPEED - 1)*100):+d}%"
-         speech = edge_tts.Communicate(text, name, rate=rate)
-         for part in speech.stream_sync():
-            if part["type"] == "audio":
-               data.put((source, part["data"]))
-         data.put((source, None))
-      except Exception as error:
-         data.put((source, error))
-
-   threading.Thread(target=fetch, daemon=True).start()
-
-
-def to_float(audio: np.ndarray) -> np.ndarray:
-   """Purpose: scale samples to the -1 to 1 range that playback expects."""
-   if np.issubdtype(audio.dtype, np.integer):
-      return audio.astype(np.float32)/(np.iinfo(audio.dtype).max + 1)
-   return audio.astype(np.float32)
-
-
-def buffered(chunks):
-   """Purpose: hold back the start, so a slow network does not stutter."""
-   held = []
-   for audio in chunks:
-      held.append(audio)
-      if sum(map(len, held)) >= C.VOICE_BUFFER_SECONDS*C.VOICE_RATE:
-         break
-   if held:
-      yield np.concatenate(held)
-   yield from chunks
+   threading.Thread(target=make, daemon=True).start()
+   audio = ready.get()
+   while audio is not None:
+      yield audio
+      audio = ready.get()
 
 
 def load_kokoro(log):
@@ -282,5 +210,5 @@ def load_kokoro(log):
    # end for each file
    kokoro = Kokoro(*(str(C.KOKORO_DIR/name) for name in C.KOKORO_FILES))
    # ----- The first use is slow, so do it before it matters
-   kokoro.create("Ready.", voice=C.VOICES[C.OFFLINE_VOICE][1])
+   kokoro.create("Ready.", voice=C.VOICES[C.DEFAULT_VOICE])
    return kokoro

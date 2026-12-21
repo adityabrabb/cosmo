@@ -4,11 +4,13 @@ Three threads share the work. _listen never stops hearing, even while the
 agent works or the voice speaks. _work runs one request at a time. _tick
 handles approvals, spoken progress and the pill.
 """
+import os
 import queue
-import sys
 import threading
 import time
 import traceback
+
+import numpy as np
 
 import approval
 import constants as C
@@ -71,7 +73,7 @@ class App:
       self.speaker.hush()
       self.speaker.finish(1)
       self.speaker.say("Goodbye.")
-      self.speaker.finish(C.VOICE_WAIT_SECONDS + 4)
+      self.speaker.finish(C.GOODBYE_SECONDS)
       self.close()
 
    def run(self):
@@ -115,6 +117,7 @@ class App:
       self.ready = True
       self.log("ready")
       segmenter = Segmenter()
+      noise = False
       while not self.closing.is_set():
          try:
             block = self.microphone.blocks.get(timeout=0.5)
@@ -129,8 +132,21 @@ class App:
          self.hearing = bool(segmenter.active)
          # ----- Fall silent as soon as the user starts to talk. If the mic
          # ----- turns out to hear us, wait for the words instead.
-         if segmenter.voiced >= C.BARGE_IN_SECONDS and self.echoes < 2:
+         if not segmenter.active:
+            noise = False
+         if (segmenter.voiced >= C.BARGE_IN_SECONDS and self.echoes < 2
+             and not noise):
             self.speaker.hold()
+         if (self.speaking and not noise
+             and segmenter.voiced >= C.NOISE_CHECK_SECONDS):
+            words = plain(transcriber.text(
+               np.concatenate(segmenter.active))).split()
+            if words and not self.speaker.is_echo(words, True):
+               self.speaker.hush()
+            else:
+               # ----- A fan or its own voice must not keep it silent
+               noise = True
+               self.speaker.resume()
          early = segmenter.peek()
          if early is not None and self._urgent(transcriber.text(early)):
             segmenter.reset()
@@ -302,4 +318,6 @@ class App:
 
 if __name__ == "__main__":
    App().run()
-   sys.exit(0)
+   # ----- Everything is closed by now. A normal exit can hang or crash in
+   # ----- the speech libraries if they were busy, so end at once.
+   os._exit(0)

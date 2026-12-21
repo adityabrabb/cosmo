@@ -14,6 +14,8 @@ import threading
 import time
 from pathlib import Path
 
+import numpy as np
+
 from test_voice import C, App, check, failures, wait_log
 from test_odd_requests import Session, spoken
 from quick_tools import WM_CLOSE, user32, windows
@@ -87,6 +89,21 @@ def talking(app: App, clips: dict, play):
    check("...and gets the right answer",
          bool(re.search("42|forty.two", text, re.I)))
    until(lambda: not app.speaking, 15)
+
+   # ----- A noisy room must not silence it for as long as the noise lasts
+   app.speaker.say(LONG)
+   until(lambda: app.speaker.said == LONG, 5)
+   time.sleep(1.5)
+   noise = np.random.default_rng(3).normal(0, 1200, (80, 800))
+   paused = 0
+   for block in noise.astype(np.int16):      # 4 seconds, at normal speed
+      app.microphone.blocks.put(block)
+      time.sleep(C.BLOCK_SECONDS)
+      paused += not app.speaker.playing.is_set()
+   check("noise only pauses it for a moment", app.speaking and paused < 30,
+         f"{paused*C.BLOCK_SECONDS:.2f}s of 4s")
+   app.speaker.hush()
+   play(np.zeros(800, np.int16))
 
    app.speaker.say(LONG)
    until(lambda: app.speaker.said == LONG, 5)

@@ -10,7 +10,7 @@ hold, no chat window.
 - **Works offline too**, with a small model on your PC.
 - **Always listening.** Talk while it works or speaks: it stops, answers, or
   changes course mid-job.
-- **Your voice stays on your PC.** Speech becomes text locally with Whisper.
+- **Its ears and voice run on your PC.** No speech service, nothing to hang.
 - **Quick.** Searches, apps, files, windows and volume take one step instead
   of a chain of screenshots and clicks.
 - **Asks first.** Deleting, moving, force-quitting and power need your spoken
@@ -61,13 +61,8 @@ while it is clicking, it pauses. Say your next request to carry on.
 
 Set `voice` in `config.toml`, or ask for one by name.
 
-| Kind | Names | Where it runs |
-| --- | --- | --- |
-| Offline | Heart (default), Bella, Michael, Fenrir, George, Isabella | On your PC |
-| Online | Ava, Andrew, Brian, Emma, Jenny, Aria, Michelle, Libby, Ryan, Sonia, Natasha, Emily, Molly, Neerja, Prabhat | Microsoft's free Edge voices |
-
-Online voices sound more natural, but Microsoft receives the text of each
-reply. They are unofficial and can fail, and then George steps in.
+Heart (default), Bella, Nicole, Sarah, Michael, Fenrir and Puck are American.
+Emma, Isabella and George are British. All of them run on your PC.
 
 ## Choose your agent
 
@@ -84,7 +79,7 @@ It uses the first one it finds. To pick, copy `config.example.toml` to
 
 ### Offline
 
-Hearing, the offline voices and the one-step tools need no internet. For the
+Hearing, speaking and the one-step tools need no internet. For the
 thinking part, install Ollama and one small model that can use tools:
 
 ```powershell
@@ -161,8 +156,7 @@ when you are not using it.
 [DeskDive](https://github.com/lymvista/DeskDive) (MIT or Apache-2.0) is
 downloaded by the installer, not included here. Speech recognition is
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper). The voices are
-[Kokoro](https://github.com/thewh1teagle/kokoro-onnx) and
-[edge-tts](https://github.com/rany2/edge-tts). This project is not affiliated
-with any of them, or with any agent it works with.
+[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). This project is not
+affiliated with any of them, or with any agent it works with.
 
 MIT licensed.
