@@ -228,8 +228,8 @@ def is_standby(text: str) -> bool:
 
 def after_name(text: str, anywhere=False):
    """Purpose: return what follows the assistant's name.
-   Returns None if it was not called: the name must open or end the
-   sentence, so that talk about someone called Cosmo does not count.
+   Returns None if it was not called: the name must open the sentence, or
+   end it after a comma, so that "this is for Cosmo" does not count.
    With anywhere, it may also be in the middle, mixed into a video.
    """
    words = text.split()
@@ -245,7 +245,11 @@ def after_name(text: str, anywhere=False):
    if greeting < len(words) and like_name(words[greeting]):
       return " ".join(words[greeting + 1:])
    if words and like_name(words[-1]):
-      return " ".join(words[:-1]).rstrip(" ,")
+      rest = " ".join(words[:-1])
+      # ----- "Stop Cosmo" is a call too, comma or not
+      if rest.endswith(",") or any(phrase(rest) for phrase in (
+            is_stop, is_yes, is_no, is_quit, is_standby)):
+         return rest.rstrip(" ,")
    return None
 
 

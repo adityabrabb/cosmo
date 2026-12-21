@@ -207,11 +207,13 @@ class App:
       if self._interrupts(text):
          self.speaker.hush()
       called = after_name(text, self.noisy)
-      text = called or text      # "Cosmo, stop" means "stop"
-      self.called = bool(called)
+      # ----- The agent gets every word: "change the look of Cosmo and..."
+      # ----- is about the name, not a call
+      request = C.CALLED + text if called and self.noisy else text
       if called or not self.noisy:
          approval.note_heard(text)
-      request = C.CALLED + text if called and self.noisy else text
+      text = called or text      # "Cosmo, stop" means "stop"
+      self.called = bool(called)
       if self.asking and (is_yes(text) or is_no(text)):
          self._answer(is_yes(text))
       elif is_quit(text):

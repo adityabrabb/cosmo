@@ -39,7 +39,9 @@ Change a user's config only if they asked for it.
 
 Keep these safety properties:
 
-- No tool may run commands, start programs by path, delete for good or send.
+- No tool may run commands, start programs by path or delete for good.
+- Only `pc_send.py` presses Enter: in a message box, for words the user said
+  (`was_said`) or after a yes. Never in a command line.
 - A tool that is hard to undo calls `require_yes` and belongs in `APP_TOOLS`.
   Its question must come from the real arguments, never from the agent.
 - Speech never passes through `cmd.exe` or a shell. See `program()`.
