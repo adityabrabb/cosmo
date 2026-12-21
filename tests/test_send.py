@@ -85,7 +85,9 @@ def suggestion_or_draft():
    """Purpose: a greyed suggestion is typed over; a draft is kept."""
    real = (pc_send.type_text, pc_send.tap, pc_send.written, pc_send.Box,
            pc_send.program_in_front)
-   for name, draft in (("suggestion", ""), ("draft", "restart it")):
+   for name, draft, yes in (("suggestion", "", False),
+                            ("draft, and a no", "restart it", False),
+                            ("draft, and a yes", "restart it", True)):
       box = {"text": draft, "sent": []}
 
       def press(key: int):
@@ -100,13 +102,17 @@ def suggestion_or_draft():
       pc_send.program_in_front = lambda: "windowsterminal.exe"
       approval.clear()
       approval.note_heard("Type tldr and send it.")
+      asked, over = [], threading.Event()
+      answering(yes, asked, over)
       try:
          pc_send.send_message("tldr", "Claude Code")
-      except ValueError:
+      except PermissionError:
          pass
+      over.set()
       check(f"an agent box with a {name}",
-            box == ({"text": "restart it", "sent": []} if draft
-                    else {"text": "tldr", "sent": ["tldr"]}), box)
+            box == ({"text": "tldr", "sent": ["tldr"]} if yes or not draft
+                    else {"text": "restart it", "sent": []})
+            and len(asked) == bool(draft), f"{box} {asked}")
    (pc_send.type_text, pc_send.tap, pc_send.written, pc_send.Box,
     pc_send.program_in_front) = real
    approval.clear()
@@ -182,8 +188,8 @@ def in_windows(folder: Path):
       check("a no leaves it unsent", len(lines(sent)) == 2
             and len(asked) == 1, result)
       result, asked = attempt(text, said)
-      check("a box with a draft is left alone", len(lines(sent)) == 2
-            and "already holds" in result, result)
+      check("a draft stays unless the user says yes", len(lines(sent)) == 2
+            and "Replace it?" in str(asked), result)
       result, asked = attempt("yes", "yes", False, "Checkout - pay now")
       check("a checkout page always asks", not lines(bought)
             and len(asked) == 1, result)

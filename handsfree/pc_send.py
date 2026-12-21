@@ -16,6 +16,7 @@ from screen_text import DOCUMENT, EDIT, Box, program_in_front
 
 KEY_ENTER = 0x0D
 KEY_BACKSPACE = 0x08
+KEY_CONTROL, KEY_A = 0x11, 0x41
 KEY_UP, UNICODE = 2, 4
 KEYBOARD = 1
 # ----- Claude Code's message box: a "❯" line right between two borders.
@@ -59,10 +60,15 @@ def send_message(text: str, to: str) -> str:
       raise ValueError("such a message would be a command; not typed")
    typed = 0
    if before.strip():
-      if program not in C.TERMINALS or not is_suggestion(before, text[0]):
-         raise ValueError("the box already holds text, so it was left alone; "
-                          "ask the user what to do with it")
-      typed = 1
+      if program in C.TERMINALS and is_suggestion(before, text[0]):
+         typed = 1
+      else:
+         approval.require_yes("The box already has text in it: "
+                              f"{before.strip()[:80]}. Replace it?")
+         if (user32.GetForegroundWindow() != window
+               or not same(written(program), before)):
+            raise RuntimeError("the window changed, so nothing was typed")
+         empty_box(before, program)
    type_text(text[typed:])
    deadline = time.monotonic() + C.TYPED_SECONDS
    while not same(written(program), text):
@@ -96,6 +102,19 @@ def is_suggestion(before: str, letter: str) -> bool:
       return True
    tap(KEY_BACKSPACE)
    return False
+
+
+def empty_box(before: str, program: str):
+   """Purpose: remove the user's old text, after they agreed to it."""
+   if program in C.TERMINALS:
+      # ----- No "select all" there; extra presses do nothing
+      for _ in range(len(before) + 5):
+         tap(KEY_BACKSPACE)
+      return
+   user32.keybd_event(KEY_CONTROL, 0, 0, 0)
+   tap(KEY_A)
+   user32.keybd_event(KEY_CONTROL, 0, KEY_UP, 0)
+   tap(KEY_BACKSPACE)
 
 
 def needs_yes(text: str, title: str, program: str) -> bool:
