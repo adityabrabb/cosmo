@@ -28,6 +28,7 @@ NEEDED = (LABEL, CONTROL, CLASS_NAME, PASSWORD, ENABLED, HANDLE, CAN_OPEN,
           DEFAULT_ACTION, VALUE)
 # ----- Patterns: what can be done to a control
 PRESS, OPEN, PICK, TICK, DEFAULT = 10000, 10005, 10010, 10015, 10018
+SCROLL = 10017
 BUTTON, CHECKBOX, COMBO = 50000, 50002, 50003
 KINDS = {BUTTON: "button", CHECKBOX: "checkbox", COMBO: "dropdown",
          EDIT: "text box", DOCUMENT: "document", 50005: "link",
@@ -43,6 +44,7 @@ OWNER = 4
 CLICK_MESSAGE = 0x00F5       # BM_CLICK, for classic Windows buttons
 SELECT_MESSAGE = 0x00B1      # EM_SETSEL, for boxes that ignore Ctrl+A
 MENU_CLASS = "#32768"
+REAL_PIXELS = -4             # not the ones Windows scales for old programs
 ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.GetWindow.restype = wintypes.HWND
 
@@ -87,6 +89,9 @@ class Screen:
       self.window = user32.GetForegroundWindow()
       self.title = window_title(self.window)
       self.program = program_in_front()
+      kind = ctypes.create_unicode_buffer(64)
+      user32.GetClassNameW(wintypes.HWND(self.window), kind, 64)
+      self.sleepy = kind.value.startswith(C.SLEEPY_WINDOWS)
       self.controls = []
       if not self.window or self.program in C.NEVER_CLICK:
          raise ValueError("this window is for the user only")
@@ -151,13 +156,15 @@ class Screen:
             before = control.name
       return shown
 
-   def find(self, name: str, which: int, fields=False) -> Control:
+   def find(self, name: str, which: int, fields=False,
+            any_kind=False) -> Control:
       """Purpose: return the one control meant, or explain the choice."""
       wanted = plain(name)
       if not wanted:
          raise ValueError("say the name of the control")
       usable = [c for c in self.controls if c.name and (
-         c.field and c.facts[ENABLED] if fields else c.usable)]
+         any_kind or (c.field and c.facts[ENABLED] if fields
+                      else c.usable))]
       found = [c for c in usable if plain(c.name) == wanted]
       if not found:
          found = [c for c in usable
@@ -203,7 +210,7 @@ def look(everything=False) -> Screen:
    deadline = time.monotonic() + C.WAKE_SECONDS
    while True:
       screen = Screen(everything)
-      if (len(screen.controls) >= C.FEW_CONTROLS
+      if (len(screen.controls) >= C.FEW_CONTROLS or not screen.sleepy
             or time.monotonic() > deadline):
          return screen
       screen.close()
@@ -269,6 +276,44 @@ def act(control: Control):
       use(control, OPEN, 4 if facts[OPENED] == 1 else 3)
    else:
       use(control, DEFAULT, 4)
+
+
+def ring(control: Control, seconds: float) -> bool:
+   """Purpose: ask the app to draw a ring around a control."""
+   user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(REAL_PIXELS))
+   box = wintypes.RECT()
+   try:
+      com.call(control.element, 43, com.pointer(box))
+   except OSError:
+      return False
+   wide, high = box.right - box.left, box.bottom - box.top
+   if not C.HIGHLIGHTS or min(wide, high) < 2 or wide*high > C.MARK_AREA:
+      return False
+   approval.write(approval.MARK, {
+      "box": [box.left, box.top, box.right, box.bottom],
+      "seconds": seconds, "at": time.time()})
+   return True
+
+
+def point_at(name: str, which: int = 0) -> str:
+   """Purpose: show the user where a control is, without clicking it."""
+   with look(everything=True) as screen:
+      try:
+         try:
+            control = screen.find(name, which)
+         except LookupError:           # greyed out, or only words
+            control = screen.find(name, which, any_kind=True)
+      except LookupError:
+         raise ValueError(f"nothing in {screen.title[:60]!r} is called "
+                          f"{name!r}; use read_window") from None
+      try:
+         use(control, SCROLL)          # bring it into view
+         time.sleep(C.SCROLL_SECONDS)
+      except (OSError, RuntimeError):
+         pass                          # it does not scroll
+      if not ring(control, C.MARK_POINT_SECONDS):
+         return f"{control} is there, but too big or hidden to mark"
+      return f"A ring is around {control} now"
 
 
 def use(control: Control, pattern: int, slot=3):
@@ -348,6 +393,7 @@ def press(name: str, which: int, result: dict, pressed):
          if (user32.GetForegroundWindow() != screen.window
                or " ".join(still.split()) != control.name):
             raise RuntimeError("the window changed, so nothing was clicked")
+      ring(control, C.MARK_CLICK_SECONDS)
       pressed.set()
       act(control)
    finally:

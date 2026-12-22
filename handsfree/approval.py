@@ -16,6 +16,7 @@ QUESTION = C.CONTROL_DIR/"question.json"
 ANSWER = C.CONTROL_DIR/"answer.json"
 REQUEST = C.CONTROL_DIR/"request.json"
 HEARD = C.CONTROL_DIR/"heard.json"
+MARK = C.CONTROL_DIR/"mark.json"      # where to draw a ring
 
 
 def patiently(action):

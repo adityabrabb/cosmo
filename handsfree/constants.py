@@ -257,7 +257,9 @@ RULES = (
    "read_window lists them, but skip it if you can guess the name. Their "
    "answers tell what changed, so go straight to the next step. If you "
    "know the next clicks too, give them all to one click call. They ask "
-   "the user by themselves when needed.\n"
+   "the user by themselves when needed. If the user asks where something "
+   "is or how to do it, show them with point_at instead of clicking, one "
+   "step at a time, and say it.\n"
    "Use the deskdive tools only for what has no name, such as a drawing "
    "or a game, or if click fails. Take a screenshot with "
    "desktop_observe, max_size [960, 540] unless you must read small "
@@ -406,11 +408,14 @@ ASK_EVERY_CLICK = {"regedit.exe", "mmc.exe", "msiexec.exe", "taskmgr.exe",
 MOST_CONTROLS = 3000
 MOST_CLICKS = 12             # after the first, in one call
 FEW_CONTROLS = 12            # fewer: the program may still be waking up
+# ----- Browsers, and the many apps made with one, name nothing until asked
+SLEEPY_WINDOWS = ("Chrome", "Mozilla", "WinUIDesktop", "ApplicationFrame")
 LINES_SHOWN = 120
 NEW_LINES_SHOWN = 40
 NAME_SHOWN = 100             # letters of one name
 PRESS_SECONDS = 2
 ANSWER_MS = 3000             # then give up on a program that hangs
+SCROLL_SECONDS = 0.3
 CHANGE_SECONDS = 0.8         # to see what a click did
 
 # ----- One-step PC tools: browser -> (program, end of its window title)
@@ -443,6 +448,19 @@ BUBBLE_FONTS = (("Segoe UI Semibold", 12, 600), ("Segoe UI", 10, 600))
 BUBBLE_SECONDS = {"starting": 60, "thinking": 3, "approve": 600,
                   "confirm": 600, "error": 3600}
 HOVER_SECONDS = 1.0          # stays open this long after the mouse leaves
+# ----- The ring around a button he clicks or points out
+HIGHLIGHTS = _user.get("highlights", True)
+MARK_COLOUR = (96, 190, 255)
+MARK_LINE = 2                # pixels on a 100% screen, like those below
+MARK_EDGE = 7                # room for the glow
+MARK_GAP = 3
+MARK_CORNER = 8
+MARK_GLOW = 0.35
+MARK_STRENGTH = 0.85
+MARK_FADE_IN, MARK_FADE_OUT = 0.12, 0.35    # seconds
+MARK_CLICK_SECONDS = 0.7
+MARK_POINT_SECONDS = 5
+MARK_AREA = 600_000          # a bigger thing needs no ring
 BUDDY_NAVY = (10, 26, 58)
 BUDDY_GREY = (74, 92, 130)
 BUDDY_WHITE_TEXT = {"approve", "error"}

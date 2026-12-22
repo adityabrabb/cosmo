@@ -86,7 +86,7 @@ def run(tool, *inputs, yes=False, **more) -> tuple:
 def main() -> int:
    """Purpose: use the form as an agent would."""
    folder = Path(tempfile.mkdtemp())
-   for name in ("QUESTION", "ANSWER", "REQUEST", "HEARD"):
+   for name in ("QUESTION", "ANSWER", "REQUEST", "HEARD", "MARK"):
       setattr(approval, name, folder/f"{name}.json")
    # ----- PowerShell shows the form, but it is no command line
    C.TERMINALS = set()
@@ -119,6 +119,10 @@ def main() -> int:
       text, asked, _ = run(pc_ui.click, "Save", then=["Delete all", "Save"])
       check("a row of clicks stops at a no", asked and "clicked Save, but "
             "not Delete all" in text, text)
+      approval.remove(approval.MARK)
+      text, _, _ = run(pc_ui.point_at, "Save")
+      check("points without clicking", "ring is around" in text and
+            approval.read(approval.MARK), text)
       text, _, _ = run(pc_ui.click, "dark mode")
       check("ticks a box", "Dark mode (on)" in text, text)
       text, _, _ = run(pc_ui.click, "Bananas")

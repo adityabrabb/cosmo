@@ -37,6 +37,8 @@ for function, result, inputs in (
         wintypes.HANDLE, wintypes.DWORD]),
       (gdi32.SelectObject, wintypes.HGDIOBJ,
        [wintypes.HDC, wintypes.HGDIOBJ]),
+      (gdi32.DeleteDC, wintypes.BOOL, [wintypes.HDC]),
+      (gdi32.DeleteObject, wintypes.BOOL, [wintypes.HGDIOBJ]),
       (gdi32.SetBkMode, ctypes.c_int, [wintypes.HDC, ctypes.c_int]),
       (gdi32.SetTextColor, wintypes.COLORREF,
        [wintypes.HDC, wintypes.COLORREF]),
@@ -84,22 +86,32 @@ class Canvas:
       left, top, right, bottom = box
       self.pixels[top:bottom, left:right, 3] = 255
 
-   def show(self, window: int):
-      """Purpose: make this the look of a window."""
+   def show(self, window: int, corner=None, strength=255):
+      """Purpose: make this the look of a window, and maybe move it."""
       size = wintypes.SIZE(*self.size)
       start = wintypes.POINT(0, 0)
-      # ----- Operation 0, flags 0, full strength 255, use the alpha 1
-      blend = (ctypes.c_ubyte*4)(0, 0, 255, 1)
+      place = ctypes.byref(wintypes.POINT(*corner)) if corner else None
+      # ----- Operation 0, flags 0, strength up to 255, use the alpha 1
+      blend = (ctypes.c_ubyte*4)(0, 0, strength, 1)
       user32.UpdateLayeredWindow(
-         window, None, None, ctypes.byref(size), self.device,
+         window, None, place, ctypes.byref(size), self.device,
          ctypes.byref(start), 0, blend, USE_ALPHA)
 
 
-def make_layered(window: int):
+   def free(self):
+      """Purpose: give the memory back; the picture is gone then."""
+      self.pixels = None
+      gdi32.DeleteDC(self.device)
+      gdi32.DeleteObject(self.bitmap)
+
+
+def make_layered(window: int, more=0):
    """Purpose: let a window have see-through parts."""
    style = user32.GetWindowLongW(window, EXTENDED_STYLE)
+   # ----- tkinter may have set its own kind of clearness; this ends it
+   user32.SetWindowLongW(window, EXTENDED_STYLE, style & ~LAYERED)
    user32.SetWindowLongW(window, EXTENDED_STYLE,
-                         style | LAYERED | NO_TASKBAR)
+                         style | LAYERED | NO_TASKBAR | more)
 
 
 def font(name: str, height: int, weight: int):

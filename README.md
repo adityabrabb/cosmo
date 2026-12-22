@@ -57,6 +57,7 @@ Just talk. These are worth knowing:
 | "Cosmo" | Call him back |
 | "Run on Codex" | Change which AI answers |
 | "Switch to Haiku 5.5" | Change the Claude model |
+| "Where is the save button?" | See a soft ring around it |
 | "Change your voice to Joe" | Change how he sounds |
 | "Close yourself" | Quit |
 

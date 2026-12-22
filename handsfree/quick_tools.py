@@ -366,6 +366,9 @@ APP_TOOLS = {
                 "then": {"type": "array", "items": {"type": "string"},
                          "description": "Names to click after it, in "
                                         "order"}}),
+   "point_at": (pc_ui.point_at, "Draw a ring around something in the front "
+                "window to show the user where it is.", {
+                   "name": words("Its name, or part of it"), **WHICH}),
    "type_into": (pc_ui.type_into, "Replace the text in a named box of the "
                  "front window." + ASKS, {
                     "name": words("Name of the text box"),

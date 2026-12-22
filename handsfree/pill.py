@@ -10,6 +10,7 @@ import numpy as np
 
 import constants as C
 import layered
+from mark import Mark
 
 
 class Pill:
@@ -52,6 +53,7 @@ class Pill:
       self.root.bind("<ButtonRelease-3>", self._menu)
       self.root.bind("<Enter>", lambda event: self._point(True))
       self.root.bind("<Leave>", lambda event: self._point(False))
+      self.mark = Mark(self.root, self.scale)
       self.drawn = None
       self._apply("starting", "Loading my ears and voice", "")
       self._poll()
@@ -180,4 +182,5 @@ class Pill:
       if latest:
          self._apply(*latest)
       self._draw()
+      self.mark.check()
       self.root.after(C.POLL_MS, self._poll)

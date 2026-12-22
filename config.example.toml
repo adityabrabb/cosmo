@@ -29,6 +29,9 @@ voice = "amy"
 voice_speed = 1.0
 voice_volume = 1.0
 
+# Draw a soft ring around what it clicks or points out.
+highlights = true
+
 # Language you speak, as a two-letter code.
 language = "en"
 
