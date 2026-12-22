@@ -356,6 +356,10 @@ APP_TOOLS = {
                     "message box that was clicked, and send it." + ASKS, {
                        "text": words("The user's own words, unchanged"),
                        "to": words("Who or what receives it")}),
+   "write_draft": (pc_send.write_draft, "Type text at the cursor of the "
+                   "text box that was clicked, without sending it or "
+                   "pressing Enter.", {
+                      "text": words("The whole text")}),
    "read_window": (pc_ui.read_window, "List the names of buttons, links, "
                    "boxes and text in the front window. Much faster than a "
                    "screenshot.", {

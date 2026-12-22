@@ -45,8 +45,8 @@ class LocalAgent(BaseAgent):
       quick_tools.apps = quick_tools.Apps()
       quick_tools.TOOLS.update(quick_tools.APP_TOOLS)
       # ----- It cannot click a message box, so it cannot send
-      for tool in ("send_message", "read_window", "click", "point_at",
-                   "type_into"):
+      for tool in ("send_message", "write_draft", "read_window", "click",
+                   "point_at", "type_into"):
          quick_tools.TOOLS.pop(tool)
       # ----- "Run on Claude" needs no tool, and fewer tools suit it better
       quick_tools.TOOLS.pop("change_agent")

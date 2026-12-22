@@ -27,6 +27,9 @@ AGENT_BOX = re.compile(
 COMMAND_LINE = re.compile(r"[>$#%❯]\s*$")
 
 
+last_draft = ""              # what write_draft left in a box
+
+
 class Key(ctypes.Structure):
    """Purpose: match Windows' KEYBDINPUT."""
 
@@ -42,6 +45,51 @@ class Input(ctypes.Structure):
                ("padding", ctypes.c_ubyte*8)]
 
 
+def write_draft(text: str) -> str:
+   """Purpose: type at the cursor of the clicked box, without Enter.
+   Nothing is sent, so this needs no yes. In a terminal it only works in an
+   agent's message box, never on a command line.
+   """
+   global last_draft
+   text = " ".join(text.split())
+   if not text or len(text) > C.MESSAGE_LETTERS:
+      raise ValueError(f"write 1 to {C.MESSAGE_LETTERS} letters")
+   window = user32.GetForegroundWindow()
+   program = program_in_front()
+   before = wake_box(program)
+   if program in C.TERMINALS and not text[0].isalnum():
+      raise ValueError("that would be a command; not typed")
+   typed = text
+   if before.strip():
+      if program in C.TERMINALS and is_suggestion(before, text[0]):
+         typed = text[1:]
+      elif not before[-1].isspace():
+         typed = f" {text}"
+   if user32.GetForegroundWindow() != window:
+      raise RuntimeError("the window changed, so nothing was typed")
+   type_text(typed)
+   deadline = time.monotonic() + C.TYPED_SECONDS
+   while "".join(text.split()) not in "".join(written(program).split()):
+      if time.monotonic() > deadline:
+         raise RuntimeError("the box does not show the text as written; "
+                            "look at the screen")
+      time.sleep(0.05)
+   # end while the program shows it
+   last_draft = written(program)
+   return f"Typed it in {window_title(window)}; not sent"
+
+
+def wake_box(program: str) -> str:
+   """Purpose: return the text in the clicked box, once it can be read.
+   Browsers show their text boxes only after somebody has asked.
+   """
+   deadline = time.monotonic() + C.WAKE_SECONDS
+   while (program not in C.TERMINALS and Box().text is None
+          and time.monotonic() < deadline):
+      time.sleep(0.1)
+   return written(program)
+
+
 def send_message(text: str, to: str) -> str:
    """Purpose: type a message into the clicked box and press Enter."""
    text = " ".join(text.split())
@@ -50,17 +98,14 @@ def send_message(text: str, to: str) -> str:
    window = user32.GetForegroundWindow()
    title = window_title(window)
    program = program_in_front()
-   # ----- Browsers show their text boxes only once somebody has asked
-   deadline = time.monotonic() + C.WAKE_SECONDS
-   while (program not in C.TERMINALS and Box().text is None
-          and time.monotonic() < deadline):
-      time.sleep(0.1)
-   before = written(program)
+   before = wake_box(program)
    if program in C.TERMINALS and not text[0].isalnum():
       raise ValueError("such a message would be a command; not typed")
    typed = 0
    if before.strip():
-      if program in C.TERMINALS and is_suggestion(before, text[0]):
+      if same(before, text) and same(before, last_draft):
+         typed = len(text)      # write_draft put it there
+      elif program in C.TERMINALS and is_suggestion(before, text[0]):
          typed = 1
       else:
          approval.require_yes("The box already has text in it: "

@@ -310,7 +310,9 @@ RULES = (
    "To send a message the user dictated, open the right chat, click its "
    "empty message box and call send_message with the user's own words, "
    "unchanged. Do not type it first or ask first: the tool asks if needed. "
-   "If it reports that it could not send, say so.\n"
+   "If it reports that it could not send, say so. To type something without "
+   "sending it, click the box and call write_draft, not desktop_act; if the "
+   "user then says send it, call send_message with that same text.\n"
    "With the deskdive tools, "
    "before anything that posts, buys, deletes, installs, closes "
    "unsaved work or changes an account or a security setting, stop, ask "
@@ -390,7 +392,9 @@ LOCAL_EXAMPLES = (
 # ----- request must wait, or the prompt would vanish with it.
 CONFIRM_BY_VOICE = (
    " If an action is reviewing or awaiting confirmation, stop and say: "
-   "Press Control and Enter to allow it, then say continue.")
+   "Press Control and Enter to allow it, then say continue. If it still did "
+   "not happen after that, do not ask for these keys again: use a pc tool, "
+   "or say that this step was refused and what the user can do instead.")
 CONFIRM_BY_POLLING = (
    " If an action is reviewing or awaiting confirmation, the user is being "
    "asked on screen. Call session_status again until that changes, at most "

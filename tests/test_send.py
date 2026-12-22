@@ -175,6 +175,7 @@ def in_windows(folder: Path):
    first, sent = chat(CHAT, "Multiline=$true; Height=80")
    shop, bought = chat("Checkout - pay now", "")
    secret, leaked = chat("Handsfree secret", "UseSystemPasswordChar=$true")
+   third, later = chat("Handsfree draft", "Multiline=$true; Height=80")
    try:
       said = "Tell Rohan the match starts at six, नमस्ते!"
       text = "The match starts at six, नमस्ते!"
@@ -197,8 +198,27 @@ def in_windows(folder: Path):
                               "Handsfree secret")
       check("a password box is refused", not lines(leaked)
             and not asked and "not a message box" in result, result)
+      # ----- Typing without sending
+      focus(next(w for w, t in windows().items() if t == "Handsfree draft"))
+      time.sleep(0.3)
+      pc_send.write_draft("I am late.")
+      result = pc_send.write_draft("Start without me!")
+      text = "I am late. Start without me!"
+      shown = pc_send.written("chat.exe")
+      check("a draft is typed and added to, not sent",
+            shown == text and not lines(later), f"{result} {shown!r}")
+      result, asked = attempt(text, text, title="Handsfree draft")
+      check("'send it' sends that draft without replacing it",
+            lines(later) == [text] and not asked, f"{result} {asked}")
+      focus(next(w for w, t in windows().items() if t == "Handsfree secret"))
+      time.sleep(0.3)
+      try:
+         result = pc_send.write_draft("open sesame")
+      except ValueError as error:
+         result = str(error)
+      check("no draft in a password box", "not a message box" in result)
    finally:
-      for process in (first, shop, secret):
+      for process in (first, shop, secret, third):
          process.kill()
       approval.clear()
 
