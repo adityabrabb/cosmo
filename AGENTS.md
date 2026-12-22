@@ -8,11 +8,12 @@ with one-step PC tools.
 1. Check that this is Windows with 64-bit Python 3.11 or newer.
 2. Tell the user what will be downloaded: Python packages, DeskDive (6 MB),
    on first start the speech model (0.5 to 1.5 GB) and the voice (63 MB),
-   and, with an NVIDIA GPU, about 1 GB of libraries. `-NoGpu` skips those.
+   and, with an NVIDIA GPU, about 1.3 GB of libraries. `-NoGpu` skips those.
 3. Run `powershell -ExecutionPolicy Bypass -File install.ps1`.
 4. Ask which agent should answer. If it is not the first one found, copy
    `config.example.toml` to `config.toml` and set `agent`.
-5. Run `python tests/test_tools.py`.
+5. Run `.venv\Scripts\python.exe tests\test_tools.py`. It opens and closes
+   Calculator.
 6. Tell the user to double-click **Cosmo** on the desktop. Do not
    start it for them: it turns the microphone on.
 
@@ -29,22 +30,30 @@ Change a user's config only if they asked for it.
 - `agent_base.py` holds what all agents share. `agent_claude.py` keeps one
   process open; `agent_command.py` runs one process per request;
   `agent_local.py` talks to Ollama and runs the tools itself.
-- `quick_tools.py` is the MCP server, with `pc_files.py` and
-  `pc_system.py`. They use only the standard library.
+- `quick_tools.py` is the MCP server. Its tools are in `pc_files.py`,
+  `pc_system.py`, `pc_send.py` (messages) and `pc_ui.py` (reading, clicking
+  and typing by name, through `com.py`); `screen_text.py` reads the box in
+  use. All use only the standard library. `connect.py` adds the server to
+  other agents.
+- `mark.py` draws the ring around a button.
+- `settings.py` reads and checks `config.toml`; a new setting goes there, in
+  `constants.py` and in `config.example.toml`.
 - `approval.py` carries a question from a tool to the user and back.
 - `speech.py` hears; `voice.py` speaks.
 - `lean.py` keeps memory and processor use low.
 - `constants.py` holds every setting and the agent's rules.
 - To add an agent, subclass `CommandAgent`, provide `command` and `read`,
-  and add it to `AGENTS` in `agents.py`.
+  and add it to `AGENTS` and `PROGRAMS` in `agents.py` and to `AGENT_NAMES`
+  in `constants.py`.
 - 3-space indent, lines under 80 characters, a purpose line on every
   function.
 
 Keep these safety properties:
 
 - No tool may run commands, start programs by path or delete for good.
-- Only `pc_send.py` presses Enter: in a message box, for words the user said
-  (`was_said`) or after a yes. Never in a command line.
+- Only two places press Enter: `pc_send.py` in a message box, for words the
+  user said (`was_said`) or after a yes, and `type_into` in a search box.
+  Never in a command line.
 - A tool that is hard to undo calls `require_yes` and belongs in `APP_TOOLS`.
   Its question must come from the real arguments, never from the agent.
 - Speech never passes through `cmd.exe` or a shell. See `program()`.

@@ -4,6 +4,7 @@ Three threads share the work. _listen never stops hearing, even while the
 agent works or the voice speaks. _work runs one request at a time. _tick
 handles approvals, spoken progress and the pill.
 """
+import ctypes
 import os
 import queue
 import threading
@@ -15,15 +16,18 @@ import numpy as np
 
 import approval
 import constants as C
-from agent_base import deskdive_running, is_ignore
+from agent_base import deskdive_running, is_ignore, online
 from agent_claude import model_name
 from agents import (choices, choose_agent, installed, make_agent,
                     obstacle, save_agent)
 from pill import Pill
 from speech import (Microphone, Segmenter, Transcriber, after_name,
-                    is_correction, is_no, is_quit, is_standby, is_stop,
-                    is_yes, plain, wanted_agent, wanted_model)
+                    has_model, is_correction, is_no, is_quit, is_standby,
+                    is_stop, is_yes, plain, wanted_agent, wanted_model)
 from voice import Speaker
+
+TIMED_OUT = 0x102
+INFORMATION = 0x40
 
 
 class App:
@@ -49,6 +53,9 @@ class App:
       self.talked = -C.TALK_SECONDS     # when the user was last heard
       self.shown = None
       self.microphone = Microphone()
+      self.mic_problem = ""     # why nothing can be heard
+      self.mic_seen = 0.0       # when it last sent sound
+      self.mic_works = False    # it has sent more than pure silence
       self.agent = None
       self.next_agent = ""      # the one the user wants to switch to
       self.next_model = ""      # and its model, for Claude only
@@ -136,15 +143,24 @@ class App:
    # ----- Listening
    def _listen(self):
       """Purpose: start everything, then react to speech at any time."""
+      if C.SETTINGS_PROBLEM:
+         raise RuntimeError(C.SETTINGS_PROBLEM)
+      if not has_model() and not online():
+         raise RuntimeError("My first start needs the internet")
       if deskdive_running():
          raise RuntimeError("Close the other DeskDive window, then reopen")
       self.agent = choose_agent(self.log, self._speak)
       self.agent.start()
       self.speaker = Speaker(self.log)
       lean.calm_gpu()
-      transcriber = Transcriber(self.log)
+      # ----- While he waits for his name, not even a fragment is written down
+      transcriber = Transcriber(
+         lambda text: self.standby or self.log(text),
+         lambda text: self.pill.show("starting", text))
       self.log(f"speech to text: {transcriber.name}")
-      self.microphone.start()
+      if not self.microphone.restart():
+         self.mic_problem = "I can't find a microphone"
+      self.mic_seen = self.mic_opened = time.monotonic()
       self._thread(self._work)
       self._thread(self._tick)
       lean.release_memory()
@@ -158,7 +174,9 @@ class App:
          try:
             block = self.microphone.blocks.get(timeout=0.5)
          except queue.Empty:
+            self._find_microphone()
             continue
+         self._check_sound(block)
          if self.muted:
             segmenter.reset()
             self.hearing = False
@@ -210,6 +228,35 @@ class App:
             wary = (wary or held) and self.speaking
             held = False
       # end while open
+
+   def _find_microphone(self):
+      """Purpose: after an unplugged microphone, use the one there is."""
+      now = time.monotonic()
+      if (now - self.mic_seen < C.MIC_GONE_SECONDS
+            or not self.speaker.sounding.acquire(blocking=False)):
+         return
+      try:
+         found = self.microphone.restart()
+      finally:
+         self.speaker.sounding.release()
+      self.mic_seen = self.mic_opened = time.monotonic()
+      self.mic_works = False
+      if found:
+         self.log("opened the microphone again")
+      self.mic_problem = "" if found else "I can't find a microphone"
+
+   def _check_sound(self, block):
+      """Purpose: notice a microphone that Windows keeps silent.
+      Even a quiet room has some hiss; a blocked microphone has none.
+      """
+      self.mic_seen = time.monotonic()
+      if self.mic_works:
+         return
+      if block.any():
+         self.mic_works = True
+         self.mic_problem = ""
+      elif self.mic_seen - self.mic_opened > C.MIC_SILENT_SECONDS:
+         self.mic_problem = "I hear nothing. Is the microphone allowed?"
 
    def _is_key_phrase(self, text: str) -> bool:
       """Purpose: spot phrases that are complete and always for us."""
@@ -333,7 +380,12 @@ class App:
          self.replaced = False
          self.begun = begun = time.monotonic()
          model = self.agent.chosen_model
-         reply = self.agent.ask(text)
+         try:
+            reply = self.agent.ask(text)
+         except Exception:
+            # ----- One failure must not end all answers
+            self.log(traceback.format_exc())
+            reply = "Something went wrong. Please say that again."
          if model != self.agent.chosen_model:
             # ----- It went back, because the new one needs paid credits
             save_agent(self.agent, self.agent.chosen_model)
@@ -347,7 +399,10 @@ class App:
          self._speak(reply)
          # ----- Logged last, so a reader finds everything in place
          self.log(f"reply after {time.monotonic() - begun:.1f}s: {reply!r}")
-         self.agent.refresh()
+         try:
+            self.agent.refresh()
+         except Exception:
+            self.log(traceback.format_exc())
       # end while open
 
    def _switch(self):
@@ -489,6 +544,8 @@ class App:
          state = ("approve", self.asking["text"])
       elif self.muted:
          state = ("muted", "Click me to unmute")
+      elif self.mic_problem or self.speaker.problem and not busy:
+         state = ("error", self.mic_problem or self.speaker.problem)
       elif self.standby and not self.speaking:
          state = ("standby", f"Say {C.NAME} to wake me")
       elif self.hearing:
@@ -509,7 +566,23 @@ class App:
          self.pill.show(*state)
 
 
+def only_one() -> bool:
+   """Purpose: tell whether no other Cosmo is open, and claim the place.
+   One that is just closing gets a few seconds to finish.
+   """
+   kernel32 = ctypes.WinDLL("kernel32")
+   kernel32.CreateMutexW.restype = ctypes.c_void_p
+   kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+   place = kernel32.CreateMutexW(None, False, "Local\\CosmoVoice")
+   return kernel32.WaitForSingleObject(place, C.CLOSING_MS) != TIMED_OUT
+
+
 if __name__ == "__main__":
+   if not only_one():
+      ctypes.windll.user32.MessageBoxW(
+         None, "Cosmo is already running. Look for the little dragon.",
+         "Cosmo", INFORMATION)
+      os._exit(0)
    App().run()
    # ----- Everything is closed by now. A normal exit can hang or crash in
    # ----- the speech libraries if they were busy, so end at once.

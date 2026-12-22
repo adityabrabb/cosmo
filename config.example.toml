@@ -2,7 +2,8 @@
 
 # Which AI answers: "auto", "claude", "codex", "opencode", "local" (offline,
 # through Ollama) or "custom".
-# "auto" uses the first one installed, in that order. If you switched by voice
+# "auto" uses your custom_command if there is one, else the first one
+# installed, in that order. If you switched by voice
 # or by right-click, that choice wins; .runtime/agent.txt holds it.
 agent = "auto"
 
@@ -24,7 +25,8 @@ browser = "default"
 name = "Cosmo"
 
 # How it sounds: amy, kristin, joe, norman, alba, cori or alan. All run on
-# this computer; each is a 63 MB download the first time.
+# this computer; each is a 63 MB download the first time. A voice you chose by
+# speech wins; .runtime/voice.txt holds it.
 voice = "amy"
 voice_speed = 1.0
 voice_volume = 1.0

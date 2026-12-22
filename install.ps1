@@ -1,7 +1,7 @@
 <# Purpose: set up Cosmo. Everything goes inside this folder, apart
    from the desktop shortcut and the speech model's shared cache.
 
-   -NoGpu       skip the NVIDIA speech libraries (about 1 GB)
+   -NoGpu       skip the NVIDIA speech libraries (about 1.3 GB)
    -NoShortcut  do not create the desktop shortcut
    -Python      use this Python as it is, without a new environment
 #>
@@ -23,18 +23,22 @@ function Invoke-Checked {
 }
 
 function Find-Python {
-   # Purpose: return the path of a 64-bit Python 3.11 or newer.
-   $test = 'import sys; ok = sys.version_info >= (3, 11) and ' +
-      'sys.maxsize > 2**32; print(sys.executable if ok else str())'
+   # Purpose: return the path of a 64-bit Python 3.11 or newer. The speech
+   # packages exist for Intel and AMD only; ARM PCs can run that version.
+   # (No quotes in this line: Windows PowerShell would drop them.)
+   $test = 'import sys, sysconfig; print(sysconfig.get_platform()); ' +
+      'print(sys.version_info >= (3, 11)); print(sys.executable)'
    foreach ($try in @('python'), @('py', '-3')) {
       if (-not (Get-Command $try[0] -ErrorAction SilentlyContinue)) {
          continue
       }
       $options = @($try | Select-Object -Skip 1)
-      $found = & $try[0] @options -c $test
-      if ($LASTEXITCODE -eq 0 -and $found) { return $found }
+      $kind, $new, $found = & $try[0] @options -c $test
+      if ($LASTEXITCODE -eq 0 -and $kind -eq 'win-amd64' -and
+            $new -eq 'True') { return $found }
    }
-   throw 'Install 64-bit Python 3.11 or newer from python.org first.'
+   throw 'Install Python 3.11 or newer, "Windows installer (64-bit)", ' +
+      'from python.org first. Tick "Add python.exe to PATH".'
 }
 
 # ----- Python packages
@@ -48,8 +52,9 @@ if (-not $Python) {
    Invoke-Checked $Python @pip -r "$root\requirements.txt"
    $nvidia = Get-Command nvidia-smi -ErrorAction SilentlyContinue
    if ($nvidia -and -not $NoGpu) {
-      Write-Host 'NVIDIA GPU found, installing its libraries (about 1 GB)...'
-      Invoke-Checked $Python @pip -r "$root\requirements-gpu.txt"
+      Write-Host 'NVIDIA GPU found, installing its libraries (about 1.3 GB)...'
+      $loud = $pip | Where-Object { $_ -ne '-q' }
+      Invoke-Checked $Python @loud -r "$root\requirements-gpu.txt"
    }
 }
 

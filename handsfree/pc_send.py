@@ -78,7 +78,7 @@ def send_message(text: str, to: str) -> str:
       time.sleep(0.05)
    # end while the program shows it
    if needs_yes(text, title, program):
-      approval.require_yes(f"Send this to {to}? {text}")
+      approval.require_yes(f"Send this to {to}, in {title[:40]}? {text}")
    # ----- The user or another program may have moved on meanwhile
    if (user32.GetForegroundWindow() != window
          or not same(written(program), text)):
@@ -119,9 +119,10 @@ def empty_box(before: str, program: str):
 
 def needs_yes(text: str, title: str, program: str) -> bool:
    """Purpose: tell whether this message is more than a harmless one."""
-   # ----- An agent in a terminal acts on what it is told
-   risky = C.RISKY.search(title) or (program in C.TERMINALS
-                                     and C.RISKY.search(text))
+   # ----- Another agent acts on what it is told
+   agent = (program in C.TERMINALS
+            or C.AGENT_PLACE.search(f"{title} {program}"))
+   risky = C.RISKY.search(title) or agent and C.RISKY.search(text)
    return bool(risky) or not approval.was_said(text)
 
 

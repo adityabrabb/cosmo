@@ -23,6 +23,7 @@ class ClaudeAgent(BaseAgent):
       self.unread = 0              # messages Claude has not taken in yet
       self.open = False            # whether a job can still be steered
       self.model_before = "sonnet"
+      self.last_line = ""          # its last words that were no event
 
    @property
    def label(self) -> str:
@@ -78,6 +79,7 @@ class ClaudeAgent(BaseAgent):
          try:
             events.put(json.loads(line))
          except ValueError:
+            self.last_line = line.strip() or self.last_line
             self.log(f"claude: {line.strip()[:300]}")
       events.put({"type": "closed"})
 
@@ -137,7 +139,10 @@ class ClaudeAgent(BaseAgent):
             self.blocked = True
             return "That took too long, so I stopped."
          if event["type"] == "closed":
-            return "Claude stopped unexpectedly. Please say that again."
+            why, self.last_line = self.last_line[:120], ""
+            return ("Claude stopped unexpectedly. "
+                    + (f"It said: {why}" if why
+                       else "Please say that again."))
          self.session_id = event.get("session_id") or self.session_id
          self._note(event)
          if event.get("isReplay"):
@@ -156,6 +161,10 @@ class ClaudeAgent(BaseAgent):
                self.blocked = self.blocked or self.unread > 0
                return "Okay, stopped."
             reply = event.get("result") or "Done."
+            if event.get("is_error") and C.SIGNED_OUT in reply:
+               self.blocked = True       # a new start reads the new sign-in
+               reply = ("Claude Code is not signed in. Open a terminal, "
+                        "type claude, sign in, and then ask me again.")
             with self.lock:
                if self.unread <= 0:
                   self.open = False

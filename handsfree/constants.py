@@ -3,8 +3,9 @@
 Change the everyday ones in config.toml (see config.example.toml).
 """
 import re
-import tomllib
 from pathlib import Path
+
+import settings
 
 # ----- Locations. Everything the app makes stays in the project folder.
 APP_DIR = Path(__file__).resolve().parent
@@ -23,14 +24,13 @@ WORK_DIR.mkdir(parents=True, exist_ok=True)
 CONTROL_DIR.mkdir(parents=True, exist_ok=True)
 
 # ----- The user's choices
-_user = (tomllib.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-         if CONFIG_FILE.exists() else {})
+_user, SETTINGS_PROBLEM = settings.load(CONFIG_FILE)
 NAME = str(_user.get("name", "Cosmo")).strip() or "Cosmo"
-AGENT = _user.get("agent", "auto")
+AGENT = _user.get("agent", "auto").strip().lower()
 MODEL = _user.get("model", "")       # empty means the agent's default
 LOCAL_MODEL = _user.get("local_model", "")   # empty: the smallest one
 CUSTOM_COMMAND = _user.get("custom_command", [])
-DEFAULT_BROWSER = _user.get("browser", "default")
+DEFAULT_BROWSER = _user.get("browser", "default").strip().lower()
 
 # ----- Microphone and speech detection
 SAMPLE_RATE = 16000          # Whisper expects 16 kHz mono
@@ -76,7 +76,7 @@ VOICES = {
 VOICE_URL = ("https://huggingface.co/rhasspy/piper-voices/resolve/"
              "496a42ec36e99a5b544de784a102fbbb35b9967d/en")
 DEFAULT_VOICE = "amy"
-VOICE = str(_user.get("voice", DEFAULT_VOICE)).lower()
+VOICE = _user.get("voice", DEFAULT_VOICE).lower()
 VOICE_SPEED = _user.get("voice_speed", 1.0)
 VOICE_VOLUME = _user.get("voice_volume", 1.0)   # 0 to 1
 VOICE_RATE = 22050           # samples per second
@@ -89,11 +89,17 @@ ECHO_FROM_DB = -10.0         # from about 50% volume on it may leak
 ECHO_RMS = _user.get("echo_threshold", 800)   # speech must beat this then
 ECHO_SECONDS = 0.5           # the sound arrives this much later
 GOODBYE_SECONDS = 6
+CLOSING_MS = 10000           # for the last Cosmo, if it is just closing
 
 # ----- Speech to text: (device, precision, model), tried in order
 WHISPER_CHOICES = (("cuda", "int8_float16", "medium"),
                    ("cpu", "int8", "small"))
 LANGUAGE = _user.get("language", "en")
+MODEL_MB = {"medium": 1530, "small": 485}      # what the download comes to
+DOWNLOAD_SECONDS = 30        # without any data, then give up
+# ----- A microphone that was unplugged or is blocked by Windows
+MIC_GONE_SECONDS = 3
+MIC_SILENT_SECONDS = 8       # nothing at all, not even hiss
 # ----- Whisper's own doubt that it heard speech. Measured: clear speech up
 # ----- to 0.17, noise and distant chatter from 0.25 (tests/test_hearing.py)
 MAX_NO_SPEECH = _user.get("max_doubt", 0.2)
@@ -130,6 +136,7 @@ QUIT_PHRASE = re.compile(
    r"(?: now| please| completely)*")
 
 UNPAID = "requires usage credits"     # how Claude refuses a paid model
+SIGNED_OUT = "/login"        # it names this command when nobody is signed in
 MODEL_SECONDS = 10           # to wait for Claude to change its model
 OPENCODE_TRIES = 3           # then say that its model does not answer
 
@@ -193,7 +200,9 @@ APPROVAL_SECONDS = 40
 REFUSED = "the user said no"
 SHUTDOWN_SECONDS = 30
 PROTECTED_PROGRAMS = {"explorer.exe", "dwm.exe", "csrss.exe",
-                      "winlogon.exe", "lsass.exe", "services.exe"}
+                      "winlogon.exe", "lsass.exe", "services.exe",
+                      "wininit.exe", "svchost.exe", "smss.exe",
+                      "sihost.exe", "fontdrvhost.exe"}
 
 # ----- Files
 FIND_SECONDS = 3
@@ -205,6 +214,11 @@ OPENABLE = {".pdf", ".txt", ".md", ".csv", ".rtf", ".doc", ".docx", ".xls",
             ".xlsx", ".ppt", ".pptx", ".odt", ".epub", ".jpg", ".jpeg",
             ".png", ".gif", ".webp", ".heic", ".bmp", ".mp3", ".wav",
             ".flac", ".m4a", ".mp4", ".mkv", ".mov", ".avi", ".webm"}
+# ----- Files that run when opened, and folders whose files run by themselves
+RUNNABLE = re.compile(
+   r"\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|jse?|wsf|hta|msi|msix|appx|scr|pif|"
+   r"lnk|url|reg|cpl|dll|jar|pyw?)$", re.I)
+SELF_RUNNING_FOLDERS = {"WindowsPowerShell", "PowerShell"}
 SETTINGS_PAGES = {
    "home": "", "bluetooth": "bluetooth", "wifi": "network-wifi",
    "display": "display", "sound": "sound", "battery": "batterysaver",
@@ -298,6 +312,7 @@ REFERS_BACK = re.compile(
    r"\b(it|that|this|them|those|these|one|again|undo|back|same|also|too|"
    r"instead|earlier|before|yes|no|continue|more|less)\b", re.I)
 REFERS_WORDS = 5             # "open it" does; a long request stands alone
+LOCAL_SUGGESTED = "qwen3.5:2b"
 LOCAL_CONTEXT = 8192         # tokens; more would not fit small GPUs
 LOCAL_KEEP_ALIVE = "30m"     # then the model leaves memory until needed
 LOCAL_REPLY_TOKENS = 300
@@ -366,6 +381,10 @@ CONFIRM_BY_POLLING = (
 SAID_SECONDS = 180           # how long the user's words count
 SAID_LINES = 8
 SAID_SHARE = 0.85            # this many of the words must match
+DICTATING = {"type", "say", "saying", "write", "reply", "answer", "tell",
+             "message", "text", "send"}
+REFUSALS = {"dont", "not", "never", "no", "stop", "wait", "cancel"}
+SHORT_MESSAGE = 2            # words; these must follow one of the words below
 MESSAGE_LETTERS = 2000
 TYPED_SECONDS = 3
 WAKE_SECONDS = 1.5
@@ -373,6 +392,10 @@ RISKY = re.compile(
    r"\b(delet|remov|eras|wip|format|uninstall|install|buy|purchas|order|"
    r"pay|checkout|transfer|subscri|bank|wallet|publish|deploy|push|reset|"
    r"shut ?down)", re.I)
+# ----- Apps and pages where an AI acts on what it is told
+AGENT_PLACE = re.compile(
+   r"\b(claude|chatgpt|codex|copilot|gemini|cursor|code\.exe|windsurf|"
+   r"opencode|perplexity|deepseek|grok)\b", re.I)
 TERMINALS = {"windowsterminal.exe", "conhost.exe", "openconsole.exe",
              "cmd.exe", "powershell.exe", "pwsh.exe", "mintty.exe",
              "wezterm-gui.exe", "alacritty.exe"}
@@ -393,14 +416,23 @@ RISKY_CLICK = re.compile(
    r"share|submit|deploy|push|merg|reset|restart|shut ?down|sign out|"
    r"log ?(out|off)|end (task|process)|kill|disabl|deactivat|block|"
    r"password|firewall|protection|permission|admin|allow|authori[sz]e|"
-   r"grant|accept|agree|run\b|leave|cancel (plan|member|subscr))", re.I)
+   r"grant|accept|agree|run\b|leave|cancel (plan|member|subscr)|approv|"
+   r"upgrade|update (now|and)|turn off|permanent|"
+   r"(can.?t|cannot) be undone|format( (disk|drive|local)|\.\.\.|\u2026))",
+   re.I)
+# ----- A program or script, as named in a search result or a download list
+RISKY_FILE = re.compile(
+   r"\.(exe|bat|cmd|ps1|vbs|vbe|jse|wsf|hta|msi|scr|pif|lnk|url|reg)\b",
+   re.I)
 # ----- ...and so does every button in windows with such titles
 RISKY_PLACE = re.compile(
    r"\b(bank|wallet|checkout|payment|windows security|firewall|"
-   r"user account|uninstall|setup|installer|registry|format \w+ \()", re.I)
+   r"user account|uninstall|setup|installer|registry)|^run$|"
+   r"^format .*\(\w:\)", re.I)
 AGREE = re.compile(r"ok(ay)?|yes|yes to all|continue|confirm|apply|"
                    r"finish|proceed|save changes|i understand")
-COMMAND_WORDS = 6            # a longer name is content, not a command
+COMMAND_WORDS = 6            # a longer name is content, not a command...
+FIRST_WORDS = 2              # ...unless it opens like one
 NEVER_CLICK = {"deskdive.exe", "consent.exe", "credentialuibroker.exe",
                "lockapp.exe", "logonui.exe", "python.exe", "pythonw.exe"}
 ASK_EVERY_CLICK = {"regedit.exe", "mmc.exe", "msiexec.exe", "taskmgr.exe",
@@ -445,7 +477,7 @@ BUBBLE_CLOSE = (176, 10, 200, 32)
 BUBBLE_FONTS = (("Segoe UI Semibold", 12, 600), ("Segoe UI", 10, 600))
 # ----- He is quiet: the bubble opens for this many seconds in these states,
 # ----- and in any state while the mouse is on him
-BUBBLE_SECONDS = {"starting": 60, "thinking": 3, "approve": 600,
+BUBBLE_SECONDS = {"starting": 3600, "thinking": 3, "approve": 600,
                   "confirm": 600, "error": 3600}
 HOVER_SECONDS = 1.0          # stays open this long after the mouse leaves
 # ----- The ring around a button he clicks or points out

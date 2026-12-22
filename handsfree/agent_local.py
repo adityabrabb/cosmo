@@ -39,7 +39,8 @@ class LocalAgent(BaseAgent):
       self.server = start_ollama()
       self.model = local_model()
       if not self.model:
-         raise RuntimeError("No offline model yet. See the README")
+         raise RuntimeError("No offline model. Run: ollama pull "
+                            + C.LOCAL_SUGGESTED)
       self.log(f"local model: {self.model}")
       quick_tools.apps = quick_tools.Apps()
       quick_tools.TOOLS.update(quick_tools.APP_TOOLS)

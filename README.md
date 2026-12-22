@@ -28,6 +28,8 @@ already use. No wake word, no key to hold, no chat window.
 
 You need Windows 10 or 11, 64-bit Python 3.11 or newer, and one AI agent that
 is already signed in, or [Ollama](https://ollama.com) for offline use.
+Get Python from [python.org](https://www.python.org/downloads/windows/) and
+tick "Add python.exe to PATH".
 
 ```powershell
 git clone https://github.com/adityabrabb/cosmo
@@ -41,8 +43,9 @@ Or paste this into your agent:
 > for me.
 
 Then double-click **Cosmo** on the desktop. The first start downloads the
-speech model (0.5 to 1.5 GB) and the voice (63 MB). An NVIDIA GPU makes him
-faster; without one he uses a smaller model on the processor.
+speech model (0.5 to 1.5 GB) and the voice (63 MB); his bubble shows how far
+it is. An NVIDIA GPU makes him faster, and adds 1.3 GB to the install. Without
+one he uses a smaller model on the processor.
 
 ## Use
 
@@ -128,7 +131,10 @@ Alan are British. Each is a 63 MB download the first time.
 | Answers background noise | Lower `max_doubt` |
 | Misses what you say | Raise `max_doubt`; `.runtime/last_run.log` shows what he dropped |
 | Interrupts himself | Raise `echo_threshold`, or use headphones |
-| Says "Close the other DeskDive window" | Another copy is running; only one can |
+| Says "Close the other DeskDive window" | Close DeskDive; only one can run |
+| Shows "I hear nothing" | Allow the microphone in Windows: Settings, Privacy & security, Microphone, "Let desktop apps access your microphone" |
+| Says Claude Code is not signed in | Open a terminal, type `claude`, sign in, then ask again |
+| Does not start, or anything else | Look at the end of `.runtime/last_run.log`, or [open an issue](https://github.com/adityabrabb/cosmo/issues) |
 
 ## Only want the tools?
 
@@ -140,6 +146,9 @@ settings and PC status. Tools that need a spoken yes come only with Cosmo.
 python handsfree/connect.py claude   # or codex, or vscode
 python handsfree/connect.py json     # prints the setting for any other client
 ```
+
+The first command adds a server called `pc` to that agent's own settings; to
+undo it, remove `pc` there.
 
 ## Safety and privacy
 
@@ -162,8 +171,10 @@ when you are not using it.
   way screen readers do. Buttons such as Delete, Buy, Send, Install or Allow
   wait for your "yes", as does replacing text you wrote. This goes by the
   button's name, so a misleading or unusual name can slip through. He never
-  types passwords this way or into a command line, and presses Enter only in
-  search boxes.
+  types passwords this way, into a command line or into the Run box, and
+  presses Enter only in search boxes and to send messages, as described below.
+- Closing a window needs no yes. Most programs ask about unsaved work
+  themselves, but a browser closes all its tabs.
 - Everything else goes through [DeskDive](https://github.com/lymvista/DeskDive),
   which asks you before every Enter, Backspace and Delete.
 - Messages: the app presses Enter by itself only if the text is in a message
@@ -194,8 +205,10 @@ when you are not using it.
 [DeskDive](https://github.com/lymvista/DeskDive) (MIT or Apache-2.0) is
 downloaded by the installer, not included here. Speech recognition is
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper). The voices are
-[Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0), installed
-separately by pip. This project is not affiliated with any of them, or with any
+made with [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0),
+installed separately by pip, and
+[its voice models](https://huggingface.co/rhasspy/piper-voices), downloaded on
+first use. This project is not affiliated with any of them, or with any
 agent it works with.
 
 MIT licensed.

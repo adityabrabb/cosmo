@@ -47,8 +47,9 @@ def choose_agent(log, on_reply=print):
       log(f"no internet, so {name} cannot answer")
       name = "local"
    if name not in AGENTS:
-      raise RuntimeError("Install Claude Code, Codex, OpenCode or Ollama, "
-                         "or set custom_command in config.toml")
+      if C.AGENT not in ("auto", *AGENTS):
+         raise RuntimeError(f"config.toml: no agent is called {C.AGENT}")
+      raise RuntimeError("No AI yet: install Claude Code, Codex or Ollama")
    log(f"agent: {name}")
    agent = make_agent(name, log, on_reply)
    if name == "claude" and model:

@@ -4,6 +4,7 @@ import difflib
 import os
 import queue
 import re
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -100,6 +101,8 @@ class Microphone:
       settings = sounddevice.WasapiSettings(auto_convert=True)
       api = next(a for a in sounddevice.query_hostapis()
                  if "WASAPI" in a["name"])
+      if api["default_input_device"] < 0:
+         raise OSError("Windows has no microphone")
       self.stream = sounddevice.InputStream(
          samplerate=C.SAMPLE_RATE, channels=1, dtype="int16",
          blocksize=round(C.SAMPLE_RATE*C.BLOCK_SECONDS),
@@ -111,12 +114,30 @@ class Microphone:
       """Purpose: release the microphone."""
       if self.stream:
          self.stream.close()
+         self.stream = None
+
+   def restart(self) -> bool:
+      """Purpose: open the microphone Windows has now; tell if it worked.
+      Nothing may be playing: the list of devices is made anew.
+      """
+      import sounddevice
+      try:
+         self.stop()
+      except sounddevice.PortAudioError:
+         self.stream = None        # it was unplugged
+      try:
+         sounddevice._terminate()
+         sounddevice._initialize()
+         self.start()
+      except (OSError, StopIteration, sounddevice.PortAudioError):
+         return False
+      return True
 
 
 class Transcriber:
    """Purpose: turn audio into text on this computer with Whisper."""
 
-   def __init__(self, log=lambda text: None):
+   def __init__(self, log=lambda text: None, news=lambda text: None):
       self.log = log
       add_cuda_folders()
       from ctranslate2 import get_cuda_device_count
@@ -126,7 +147,8 @@ class Transcriber:
          if device == "cuda" and not get_cuda_device_count():
             continue             # do not download the large model for nothing
          try:
-            self.model = open_model(WhisperModel, size, device, precision)
+            self.model = open_model(WhisperModel, size, device, precision,
+                                    news)
             # ----- A missing GPU library only shows up on first use, and
             # ----- the silence filter would skip that use, so it is off
             parts, _ = self.model.transcribe(
@@ -181,13 +203,47 @@ class Transcriber:
       return " ".join(kept)
 
 
-def open_model(model_class, size: str, device: str, precision: str):
+def open_model(model_class, size: str, device: str, precision: str, news):
    """Purpose: open a stored model without internet; else download it."""
    try:
       return model_class(size, device=device, compute_type=precision,
                          local_files_only=True)
    except FileNotFoundError:
+      pass
+   done = threading.Event()
+   threading.Thread(target=report_download, daemon=True,
+                    args=(size, done, news)).start()
+   try:
       return model_class(size, device=device, compute_type=precision)
+   finally:
+      done.set()
+
+
+def model_folder(size: str) -> Path:
+   """Purpose: name the folder where a speech model is stored."""
+   from huggingface_hub.constants import HF_HUB_CACHE
+   return Path(HF_HUB_CACHE)/f"models--Systran--faster-whisper-{size}"
+
+
+def has_model() -> bool:
+   """Purpose: tell whether any speech model is on this PC."""
+   return any(any(model_folder(size).glob("snapshots/*/model.bin"))
+              for _, _, size in C.WHISPER_CHOICES)
+
+
+def report_download(size: str, done, news):
+   """Purpose: say every second how much of a model has arrived."""
+   while True:
+      total = 0
+      for path in model_folder(size).glob("blobs/*"):
+         try:
+            total += path.stat().st_size
+         except OSError:
+            pass                   # it was just renamed
+      news("First start: getting my ears, "
+           f"{min(total >> 20, C.MODEL_MB[size])} of {C.MODEL_MB[size]} MB")
+      if done.wait(1):
+         return
 
 
 def add_cuda_folders():

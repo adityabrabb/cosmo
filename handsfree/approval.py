@@ -70,10 +70,15 @@ def was_said(message: str) -> bool:
    def split(text: str) -> list:
       return re.findall(r"\w+", text.lower().replace("'", ""))
    wanted = split(message)
+   short = len(wanted) <= C.SHORT_MESSAGE
    lines = [split(line["text"]) for line in read(HEARD).get("lines", [])
             if time.time() - line["at"] < C.SAID_SECONDS]
    # ----- A pause may have cut the message in two
    for said in lines + [a + b for a, b in zip(lines, lines[1:])]:
+      if short:
+         if dictated(wanted, said):
+            return True
+         continue
       blocks = [b for b in difflib.SequenceMatcher(
          None, wanted, said, autojunk=False).get_matching_blocks() if b.size]
       if not blocks:
@@ -84,6 +89,20 @@ def was_said(message: str) -> bool:
             and spread <= len(wanted)/C.SAID_SHARE + 1):
          return True
    # end for each thing said
+   return False
+
+
+def dictated(wanted: list, said: list) -> bool:
+   """Purpose: tell whether a word or two were meant as the message.
+   "Reply okay" is; "don't send it yet" does not dictate "send".
+   """
+   if said == wanted:
+      return True
+   for i in range(len(said) - len(wanted) + 1):
+      before = set(said[:i])
+      if (said[i:i + len(wanted)] == wanted and before & C.DICTATING
+            and not before & C.REFUSALS):
+         return True
    return False
 
 

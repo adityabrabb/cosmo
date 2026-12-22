@@ -3,6 +3,7 @@ import hashlib
 import json
 import queue
 import re
+import shutil
 import threading
 import time
 import urllib.request
@@ -26,6 +27,8 @@ class Speaker:
       self.playing.set()
       self.pending = 0
       self.lock = threading.Lock()
+      self.sounding = threading.Lock()   # held while sound goes out
+      self.problem = ""            # why nothing can be heard
       self.said = ""
       self.ended = 0.0
       self.sounded = 0.0           # when sound last went out
@@ -114,6 +117,7 @@ class Speaker:
                self._speak(text)
          except Exception as error:
             self.log(f"could not speak: {type(error).__name__} {error}")
+            self.problem = "I can't find a speaker to talk through"
          with self.lock:
             self.pending -= 1
             self.ended = time.monotonic()
@@ -131,6 +135,8 @@ class Speaker:
       except Exception as error:
          self.log(f"cannot use voice {self.voice}: {error}")
          self.voice = self.loaded or self.voice
+      if not self.engine:
+         self.problem = "I couldn't download my voice, so I'm silent"
 
    def _speak(self, text: str):
       """Purpose: play one line."""
@@ -138,7 +144,9 @@ class Speaker:
       if self.engine and not self.cancelled.is_set():
          begun = time.monotonic()
          self._limit()
-         self._play(speech(self.engine, text))
+         with self.sounding:
+            self._play(speech(self.engine, text))
+         self.problem = ""
          how = "was cut off" if self.cancelled.is_set() else "spoke"
          self.log(f"{how} after {time.monotonic() - begun:.1f}s")
 
@@ -213,8 +221,10 @@ def load_voice(name: str, log):
          continue
       log(f"downloading {wanted}")
       part = path.with_suffix(".part")
-      urllib.request.urlretrieve(
-         f"{C.VOICE_URL}/{folder}/medium/{wanted}", part)
+      with urllib.request.urlopen(
+            f"{C.VOICE_URL}/{folder}/medium/{wanted}",
+            timeout=C.DOWNLOAD_SECONDS) as source, part.open("wb") as copy:
+         shutil.copyfileobj(source, copy)
       if wanted == file and file_digest(part) != digest:
          part.unlink()
          raise RuntimeError(f"{wanted} does not match its checksum")

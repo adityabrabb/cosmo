@@ -244,9 +244,12 @@ def risk(control: Control, screen: Screen) -> bool:
    command = control.kind in COMMANDS
    if screen.program in C.ASK_EVERY_CLICK:
       return True
-   # ----- A long item is content, such as a mail about an order
-   if ((command or len(name.split()) <= C.COMMAND_WORDS)
-         and C.RISKY_CLICK.search(name)):
+   # ----- A long item is content, such as a mail about an order, but
+   # ----- "Permanently delete my account and all of its data" is not
+   words = name.split()
+   if not command and len(words) > C.COMMAND_WORDS:
+      words = words[:C.FIRST_WORDS]
+   if C.RISKY_CLICK.search(" ".join(words)) or C.RISKY_FILE.search(name):
       return True
    if not command:
       return False
@@ -436,12 +439,15 @@ def type_into(name: str, text: str, search: bool = False,
          raise ValueError(f"no text box in {screen.title[:60]!r} is "
                           f"called {name!r}") from None
       kind = (control.facts[CLASS_NAME] or "").lower()
-      if control.facts[PASSWORD]:
+      if control.facts[PASSWORD] or "passw" in control.name.lower():
          raise ValueError("the user types passwords")
       if "omnibox" in kind or "urlbar" in kind or "address" in plain(
             control.name):
          raise ValueError("this is the address bar; use open_web")
       finds = "search" in control.name.lower()
+      if screen.program in C.NO_MESSAGES and not finds:
+         raise ValueError("text there could start a program, so the user "
+                          "types it")
       if search and (not finds or screen.program in C.NO_MESSAGES):
          raise ValueError("Enter is only for search boxes; type without it")
       window, before = screen.window, (screen.title, set(screen.lines()))

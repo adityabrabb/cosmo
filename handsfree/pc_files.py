@@ -34,6 +34,8 @@ def in_home(path: str) -> Path:
    if not full.is_relative_to(home):
       raise ValueError(f"only the user's own folders are allowed: {path}")
    parts = full.relative_to(home).parts
+   if any(":" in part for part in parts):
+      raise ValueError("a name cannot contain a colon")
    if any(p.startswith(".") for p in parts) or "AppData" in parts[:1]:
       raise ValueError("hidden and program folders are off limits")
    return full
@@ -52,6 +54,19 @@ def own_item(path: str) -> Path:
    full = existing(path)
    if full == Path.home() or full.parent == Path.home() and full.is_dir():
       raise ValueError("the main folders of the home folder stay put")
+   if full.parent.name == "OneDrive" and full.name in C.MAIN_FOLDERS:
+      raise ValueError("the main folders of OneDrive stay put")
+   return changeable(full)
+
+
+def changeable(full: Path) -> Path:
+   """Purpose: refuse places whose files run without being opened."""
+   inside = {part.lower() for part in full.parts}
+   if (full.is_relative_to(C.PROJECT_DIR)
+         or C.PROJECT_DIR.is_relative_to(full)
+         or inside & {name.lower() for name in C.SELF_RUNNING_FOLDERS}):
+      raise ValueError("programs load files from there, so the user must "
+                       "change it")
    return full
 
 
@@ -129,6 +144,10 @@ def move_item(path: str, to: str) -> str:
       raise ValueError(f"{to} already exists")
    if not target.parent.is_dir():
       raise ValueError("the destination folder does not exist")
+   changeable(target)
+   if (C.RUNNABLE.search(target.name)
+         and target.suffix.lower() != source.suffix.lower()):
+      raise ValueError("that new name would turn it into a program")
    if target.parent == source.parent:
       require_yes(f"Rename the {shown(source)}, to {target.name}?")
    else:
