@@ -20,10 +20,12 @@ from agent_base import deskdive_running, is_ignore, online
 from agent_claude import model_name
 from agents import (choices, choose_agent, installed, make_agent,
                     obstacle, save_agent)
+from echo import EchoGate
 from pill import Pill
 from speech import (Microphone, Segmenter, Transcriber, after_name,
                     has_model, is_correction, is_no, is_quit, is_standby,
-                    is_stop, is_yes, plain, wanted_agent, wanted_model)
+                    is_stop, is_unfinished, is_yes, plain, wanted_agent,
+                    wanted_model)
 from voice import Speaker
 
 TIMED_OUT = 0x102
@@ -167,12 +169,13 @@ class App:
       self.ready = True
       self.log("ready")
       segmenter = Segmenter()
+      gate = EchoGate()
       noise = False
       held = wary = False       # paused now; paused for nothing before
       guess = ()                # (speech so far, hint, its words)
       while not self.closing.is_set():
          try:
-            block = self.microphone.blocks.get(timeout=0.5)
+            block, without_us = self.microphone.blocks.get(timeout=0.5)
          except queue.Empty:
             self._find_microphone()
             continue
@@ -182,7 +185,10 @@ class App:
             self.hearing = False
             self.speaker.resume()
             continue
-         audio = segmenter.push(block, self.speaker.echo_level())
+         echo = self.speaker.echo_level()
+         block, loud = gate.pick(block, without_us, echo > 0)
+         clean = self.speaker.clean = gate.works
+         audio = segmenter.push(block, echo, loud, gate.missed)
          self.hearing = bool(segmenter.active)
          self.pill.level = segmenter.loud/C.BUDDY_FULL_RMS
          # ----- Fall silent as soon as the user starts to talk. If the mic
@@ -190,8 +196,9 @@ class App:
          if not segmenter.active:
             noise = False
          self.noisy = segmenter.noisy
-         if (segmenter.voiced >= C.BARGE_IN_SECONDS and self.echoes < 2
-             and not noise and not self.noisy and not wary
+         enough = C.CLEAN_BARGE_IN_SECONDS if clean else C.BARGE_IN_SECONDS
+         if (segmenter.voiced >= enough and not noise and not self.noisy
+             and (clean or self.echoes < 2) and not wary
              and self.speaking):
             self.speaker.hold()
             held = True
@@ -210,6 +217,8 @@ class App:
          if early is not None:
             guess = (segmenter.voiced, hint,
                      transcriber.text(early, hint, self.talking))
+            segmenter.patience = (C.UNFINISHED_SECONDS*
+                                  is_unfinished(guess[2]))
             if (not self.standby and segmenter.voiced <= C.PEEK_VOICED_SECONDS
                   and self._urgent(guess[2])):
                segmenter.reset()

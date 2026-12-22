@@ -39,12 +39,17 @@ BLOCK_SECONDS = 0.05
 SPEECH_RMS = _user.get("mic_threshold", 250)
 PREROLL_SECONDS = 0.4        # keeps the first syllable
 # ----- A pause this long ends the sentence
-END_SILENCE_SECONDS = _user.get("pause_seconds", 0.7)
+END_SILENCE_SECONDS = _user.get("pause_seconds", 0.9)
+UNFINISHED_SECONDS = 1.0     # wait this much longer after "open it and..."
+UNFINISHED_WORDS = {"and", "or", "but", "because", "if", "to", "the", "a",
+                    "an", "of", "with", "for", "from", "my", "your", "um",
+                    "uh"}
+QUIETER = 0.6                # words may trail off to this share of the limit
 MIN_VOICED_SECONDS = 0.25    # shorter sounds are clicks and coughs
 MAX_SPEECH_SECONDS = 25.0
 # ----- A room with a video or people talking: speech must rise above its
 # ----- usual loudness, and only the name or "stop" interrupts a reply
-ROOM_SECONDS = 10.0
+ROOM_SECONDS = 20.0          # longer than most requests, or they count too
 ROOM_PERCENTILE = 40
 NOISY_SHARE = 0.5            # loud for half of that time is a noisy room
 ABOVE_ROOM = 1.5
@@ -88,6 +93,20 @@ VOICE_MAX_DB = -5.5          # as loud as 70% volume, even at 100%
 ECHO_FROM_DB = -10.0         # from about 50% volume on it may leak
 ECHO_RMS = _user.get("echo_threshold", 800)   # speech must beat this then
 ECHO_SECONDS = 0.5           # the sound arrives this much later
+# ----- Windows can take our voice out of the microphone. Measured at 100%
+# ----- volume: it leaves nothing of it, but makes chatter 20 times louder
+SPEECH_CATEGORY = 9          # AudioCategory_Speech; does not dim the music
+CLEAN_SILENCE_RMS = 60       # nobody speaks
+CLEAN_SPEECH_RMS = 400       # somebody does, near or far
+NEAR_BLOCKS = 2              # judge how close they are over 0.1 s
+NEAR_RMS = 450               # this loud in the plain one is close
+CLOSE_BLOCKS = 8             # and stays so for 0.4 s, for the soft sounds
+ECHO_MARGIN = 5.0            # our voice may be this much above its usual
+ECHO_LEARNING = 0.03
+PROOF_BLOCKS = 200           # loud moments of our voice that are remembered
+PROOF_NEEDED = 10            # so many show whether Windows removes it
+PROOF_SHARE = 0.25           # chatter may cover the others
+CLEAN_BARGE_IN_SECONDS = 0.25   # sure that it is the user, so pause sooner
 GOODBYE_SECONDS = 6
 CLOSING_MS = 10000           # for the last Cosmo, if it is just closing
 

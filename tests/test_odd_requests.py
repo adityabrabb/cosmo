@@ -84,7 +84,7 @@ class Session:
       while True:
          time.sleep(C.BLOCK_SECONDS)
          if self.is_quiet and self.app.microphone.blocks.empty():
-            self.app.microphone.blocks.put(self.room)
+            self.app.microphone.blocks.put((self.room, None))
 
    def play(self, audio: np.ndarray):
       """Purpose: feed audio in as if it came from the microphone."""
@@ -92,7 +92,7 @@ class Session:
       pad = np.zeros(round(C.SAMPLE_RATE*1.5), np.int16)
       audio = np.concatenate([audio, pad])
       for i in range(0, len(audio) - size + 1, size):
-         self.app.microphone.blocks.put(audio[i:i + size])
+         self.app.microphone.blocks.put((audio[i:i + size], None))
 
    def say(self, key: str) -> tuple:
       """Purpose: speak one sentence; return (reply, [(tool, inputs)])."""

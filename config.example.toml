@@ -38,7 +38,7 @@ highlights = true
 language = "en"
 
 # Seconds of silence that end a sentence. Raise it if you get cut off.
-pause_seconds = 0.7
+pause_seconds = 0.9
 
 # How doubtful speech may be, 0 to 1. Lower it if it answers noise, raise it
 # if it misses you. .runtime/last_run.log shows what was dropped.

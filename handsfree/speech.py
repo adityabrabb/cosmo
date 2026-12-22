@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 import constants as C
+from echo import loudness
 
 
 class Segmenter:
@@ -32,26 +33,40 @@ class Segmenter:
       self.active = []
       self.voiced = 0.0
       self.silence = 0.0
+      self.patience = 0.0        # extra wait for an unfinished sentence
 
-   def push(self, block: np.ndarray, echo: float = 0.0):
+   def push(self, block: np.ndarray, echo: float = 0.0, loud=None,
+            missed: int = 0):
       """Purpose: add one block; return a finished sentence or None.
       Sound below the echo level may be our own voice, so it is no speech.
+      If the loudness of the user alone is known, that counts instead;
+      missed blocks were speech too, though that shows only now.
       """
-      loud = float(np.sqrt(np.mean(block.astype(np.float64)**2)))
+      ours = bool(echo)
+      if loud is None:
+         loud = loudness(block)
+      else:
+         echo = 0.0
       self.loud = loud
-      self.levels.append(loud)
+      # ----- Our own voice must not make the room seem noisy
+      if not ours:
+         self.levels.append(loud)
       if len(self.levels) == self.levels.maxlen:
          levels = np.array(self.levels)
          self.room = float(np.percentile(levels, C.ROOM_PERCENTILE))
          self.noisy = np.mean(levels >= C.SPEECH_RMS) >= C.NOISY_SHARE
-      is_speech = loud >= max(C.SPEECH_RMS, echo, min(
+      limit = max(C.SPEECH_RMS, echo, min(
          self.room*C.ABOVE_ROOM, C.MAX_SPEECH_RMS))
+      if self.active and not self.noisy:
+         limit *= C.QUIETER      # the end of a sentence is often soft
+      is_speech = loud >= limit
       if not self.active:
          self.recent.append(block)
          if not is_speech:
             return None
          # ----- Start from the pre-roll so the first sound is not cut
          self.active = list(self.recent)
+         self.voiced = missed*C.BLOCK_SECONDS
       else:
          self.active.append(block)
 
@@ -63,7 +78,8 @@ class Segmenter:
 
       limit = C.NOISY_SPEECH_SECONDS if self.noisy else C.MAX_SPEECH_SECONDS
       too_long = len(self.active)*C.BLOCK_SECONDS >= limit
-      if self.silence < C.END_SILENCE_SECONDS and not too_long:
+      wait = C.END_SILENCE_SECONDS + self.patience
+      if self.silence < wait and not too_long:
          return None
       audio = np.concatenate(self.active)
       was_speech = self.voiced >= C.MIN_VOICED_SECONDS
@@ -92,26 +108,55 @@ class Microphone:
    """Purpose: stream the Windows default microphone into a queue."""
 
    def __init__(self):
-      self.blocks = queue.Queue()
+      self.blocks = queue.Queue()     # (block, the same without our voice)
+      self.clean = collections.deque(maxlen=3)
       self.stream = None
+      self.second = None
 
    def start(self):
       """Purpose: open the microphone. Side effect: starts recording."""
       import sounddevice
+      self.clean.clear()
+      self.stream = self._open(self._add)
+      self.stream.start()
+      try:
+         self.second = self._open(
+            lambda data, *_: self.clean.append(data[:, 0].copy()),
+            C.SPEECH_CATEGORY)
+         self.second.start()
+      except (AttributeError, sounddevice.PortAudioError):
+         self.second = None        # interrupting then takes a louder voice
+
+   def _add(self, data, *_):
+      """Purpose: queue a block, and the same moment without our voice."""
+      try:
+         clean = self.clean.popleft()
+      except IndexError:
+         clean = None
+      self.blocks.put((data[:, 0].copy(), clean))
+
+   def _open(self, callback, category=0):
+      """Purpose: prepare a stream from the default microphone.
+      In the speech category Windows removes what the speakers play.
+      """
+      import sounddevice
       settings = sounddevice.WasapiSettings(auto_convert=True)
+      settings._streaminfo.streamCategory = category
       api = next(a for a in sounddevice.query_hostapis()
                  if "WASAPI" in a["name"])
       if api["default_input_device"] < 0:
          raise OSError("Windows has no microphone")
-      self.stream = sounddevice.InputStream(
+      return sounddevice.InputStream(
          samplerate=C.SAMPLE_RATE, channels=1, dtype="int16",
          blocksize=round(C.SAMPLE_RATE*C.BLOCK_SECONDS),
          device=api["default_input_device"], extra_settings=settings,
-         callback=lambda data, *_: self.blocks.put(data[:, 0].copy()))
-      self.stream.start()
+         callback=callback)
 
    def stop(self):
       """Purpose: release the microphone."""
+      second, self.second = self.second, None
+      if second:
+         second.close()
       if self.stream:
          self.stream.close()
          self.stream = None
@@ -358,6 +403,13 @@ def like_name(word: str) -> bool:
    """Purpose: tell whether a word is the name, allowing for spelling."""
    return difflib.SequenceMatcher(
       None, plain(word), plain(C.NAME)).ratio() >= C.NAME_LIKENESS
+
+
+def is_unfinished(text: str) -> bool:
+   """Purpose: tell whether a sentence stops where more must follow."""
+   words = plain(text).split()
+   return bool(words) and (words[-1] in C.UNFINISHED_WORDS
+                           or text.rstrip().endswith((",", "...", "-")))
 
 
 def is_correction(text: str) -> bool:

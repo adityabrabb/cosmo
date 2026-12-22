@@ -112,7 +112,7 @@ def talking(app: App, clips: dict, play):
    noise = np.random.default_rng(3).normal(0, 1200, (80, 800))
    paused = 0
    for block in noise.astype(np.int16):      # 4 seconds, at normal speed
-      app.microphone.blocks.put(block)
+      app.microphone.blocks.put((block, None))
       time.sleep(C.BLOCK_SECONDS)
       paused += not app.speaker.playing.is_set()
    check("noise only pauses it for a moment", app.speaking and paused < 30,
@@ -188,7 +188,7 @@ def over_a_video(app: App, clips: dict, session: Session):
          if extra is not None and (i + 1)*size <= len(extra):
             block += extra[i*size:(i + 1)*size]
          app.microphone.blocks.put(
-            np.clip(block, -32768, 32767).astype(np.int16))
+            (np.clip(block, -32768, 32767).astype(np.int16), None))
          time.sleep(C.BLOCK_SECONDS)
 
    session.is_quiet = False

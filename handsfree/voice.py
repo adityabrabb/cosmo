@@ -34,6 +34,7 @@ class Speaker:
       self.sounded = 0.0           # when sound last went out
       self.gain = 1.0
       self.leaks = False           # loud enough for the mic to hear
+      self.clean = False           # but Windows removes it there
       self.voice = saved_voice()   # the voice wanted
       self.loaded = ""             # the voice in memory
       self.engine = None
@@ -78,7 +79,8 @@ class Speaker:
       is known to pick the speaker up (strict).
       """
       recent = self.speaking or time.monotonic() - self.ended < 2
-      if not recent or not words or (len(words) < 4 and not strict):
+      if (self.clean or not recent or not words
+            or (len(words) < 4 and not strict)):
          return False
       spoken = set(re.findall("[a-z]+", self.said.lower()))
       return sum(w in spoken for w in words) >= 0.75*len(words)

@@ -39,7 +39,7 @@ Change a user's config only if they asked for it.
 - `settings.py` reads and checks `config.toml`; a new setting goes there, in
   `constants.py` and in `config.example.toml`.
 - `approval.py` carries a question from a tool to the user and back.
-- `speech.py` hears; `voice.py` speaks.
+- `speech.py` hears; `voice.py` speaks; `echo.py` hears the user over it.
 - `lean.py` keeps memory and processor use low.
 - `constants.py` holds every setting and the agent's rules.
 - To add an agent, subclass `CommandAgent`, provide `command` and `read`,
