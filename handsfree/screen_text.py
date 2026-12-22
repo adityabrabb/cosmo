@@ -48,10 +48,10 @@ class Box:
          com.release(element, automation)
 
 
-def look_up(element, what: int):
+def look_up(element, what: int, slot=10):
    """Purpose: return one property of an element, or None."""
    found = Variant()
-   com.call(element, 10, ctypes.c_int(what), com.pointer(found))
+   com.call(element, slot, ctypes.c_int(what), com.pointer(found))
    if found.kind == IS_TEXT:
       return take_string(found.value)
    if found.kind == IS_NUMBER:

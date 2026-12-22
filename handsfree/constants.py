@@ -253,12 +253,18 @@ RULES = (
    "say only the result. Tools that move, recycle, force "
    "quit or change power ask the user for a yes by themselves: call them "
    "straight away and accept a no.\n"
-   "Use the deskdive tools only for clicking, typing or reading inside a "
-   "window. Take a screenshot with desktop_observe, max_size [960, 540] "
-   "unless you must read small text. Points are fractions from 0 to 1 of "
-   "the full screen. Send exactly one desktop_act at a time and wait for "
-   "its result, because each action makes the last screenshot stale. Type "
-   "whole texts in one action. Check the final result once. Avoid Enter, "
+   "Inside a window, use click and type_into with the names shown there; "
+   "read_window lists them, but skip it if you can guess the name. Their "
+   "answers tell what changed, so go straight to the next step. If you "
+   "know the next clicks too, give them all to one click call. They ask "
+   "the user by themselves when needed.\n"
+   "Use the deskdive tools only for what has no name, such as a drawing "
+   "or a game, or if click fails. Take a screenshot with "
+   "desktop_observe, max_size [960, 540] unless you must read small "
+   "text. Points are fractions from 0 to 1 of the full screen. Send "
+   "exactly one desktop_act at a time and wait for its result, because "
+   "each action makes the last screenshot stale. Type whole texts in one "
+   "action. Check the final result once. Avoid Enter, "
    "Backspace and Delete when a click does the same, because they always "
    "need the user's approval. Never call session_stop. If "
    "the session is paused, the user touched the mouse or keyboard: say "
@@ -374,6 +380,38 @@ NO_MESSAGES = {"explorer.exe", "searchhost.exe", "searchapp.exe",
                "mmc.exe", "powershell_ise.exe", "consent.exe",
                "credentialuibroker.exe", "systemsettings.exe",
                "setuphost.exe", "msiexec.exe"}
+
+# ----- Clicking by name. These words on a button wait for a spoken yes
+RISKY_CLICK = re.compile(
+   r"\b(delet|remov|eras|discard|trash|recycle|empty|wip(e|ing)|"
+   r"clear (all|history|data|brows)"
+   r"|(don.?t|without) sav|overwrit|replac|(un)?install|buy|purchas|"
+   r"(place|confirm|complete).*order|order now|pay|checkout|check out|"
+   r"transfer|donat|subscri|unsubscri|book now|send|post\b|publish|tweet|"
+   r"share|submit|deploy|push|merg|reset|restart|shut ?down|sign out|"
+   r"log ?(out|off)|end (task|process)|kill|disabl|deactivat|block|"
+   r"password|firewall|protection|permission|admin|allow|authori[sz]e|"
+   r"grant|accept|agree|run\b|leave|cancel (plan|member|subscr))", re.I)
+# ----- ...and so does every button in windows with such titles
+RISKY_PLACE = re.compile(
+   r"\b(bank|wallet|checkout|payment|windows security|firewall|"
+   r"user account|uninstall|setup|installer|registry|format \w+ \()", re.I)
+AGREE = re.compile(r"ok(ay)?|yes|yes to all|continue|confirm|apply|"
+                   r"finish|proceed|save changes|i understand")
+COMMAND_WORDS = 6            # a longer name is content, not a command
+NEVER_CLICK = {"deskdive.exe", "consent.exe", "credentialuibroker.exe",
+               "lockapp.exe", "logonui.exe", "python.exe", "pythonw.exe"}
+ASK_EVERY_CLICK = {"regedit.exe", "mmc.exe", "msiexec.exe", "taskmgr.exe",
+                   "setuphost.exe", "sechealthui.exe"}
+MOST_CONTROLS = 3000
+MOST_CLICKS = 12             # after the first, in one call
+FEW_CONTROLS = 12            # fewer: the program may still be waking up
+LINES_SHOWN = 120
+NEW_LINES_SHOWN = 40
+NAME_SHOWN = 100             # letters of one name
+PRESS_SECONDS = 2
+ANSWER_MS = 3000             # then give up on a program that hangs
+CHANGE_SECONDS = 0.8         # to see what a click did
 
 # ----- One-step PC tools: browser -> (program, end of its window title)
 BROWSERS = {"chrome": ("chrome.exe", " - Google Chrome"),

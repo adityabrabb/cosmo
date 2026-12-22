@@ -157,7 +157,13 @@ when you are not using it.
   hear can say it.
 - Claude Code, Codex and OpenCode are started without shell access. A custom
   agent has whatever access you give it.
-- Clicking and typing go through [DeskDive](https://github.com/lymvista/DeskDive),
+- Inside windows he clicks and types by the names of buttons and boxes, the
+  way screen readers do. Buttons such as Delete, Buy, Send, Install or Allow
+  wait for your "yes", as does replacing text you wrote. This goes by the
+  button's name, so a misleading or unusual name can slip through. He never
+  types passwords this way or into a command line, and presses Enter only in
+  search boxes.
+- Everything else goes through [DeskDive](https://github.com/lymvista/DeskDive),
   which asks you before every Enter, Backspace and Delete.
 - Messages: the app presses Enter by itself only if the text is in a message
   box and matches what the microphone just heard. It asks first if the words
@@ -170,8 +176,9 @@ when you are not using it.
 ## Good to know
 
 - Windows only.
-- Clicking inside apps is slower than opening, searching or closing, because
-  the AI looks at the screen after each action.
+- Clicking by name takes about a quarter of a second, plus the AI's thinking.
+  Where buttons have no names, as in games and some drawing apps, he needs a
+  screenshot for each action, which is slower.
 - Claude Code takes new speech into the job it is doing. Other agents finish
   first, unless you say "stop" or "no wait".
 - His voice gets no louder than 70% volume would make it, because louder

@@ -24,6 +24,7 @@ import constants as C
 import pc_files
 import pc_send
 import pc_system
+import pc_ui
 from pc_system import tap, user32
 
 WM_CLOSE = 0x0010
@@ -300,7 +301,9 @@ def number(low: int, high: int) -> dict:
 WINDOW = {"name": words("Part of its title")}
 PATH = {"path": words("Relative to the home folder, e.g. Downloads/a.pdf")}
 ASKS = " Asks the user itself, so call it directly."
-OPTIONAL = {"browser", "times", "model"}
+OPTIONAL = {"browser", "times", "model", "which", "only", "search",
+            "then"}
+WHICH = {"which": number(1, 50)}
 
 # ----- name: (function, description, inputs)
 TOOLS = {
@@ -353,6 +356,23 @@ APP_TOOLS = {
                     "message box that was clicked, and send it." + ASKS, {
                        "text": words("The user's own words, unchanged"),
                        "to": words("Who or what receives it")}),
+   "read_window": (pc_ui.read_window, "List the names of buttons, links, "
+                   "boxes and text in the front window. Much faster than a "
+                   "screenshot.", {
+                      "only": words("Show lines with any of these words")}),
+   "click": (pc_ui.click, "Click a button, link, tab, menu, item or box in "
+             "the front window by its name." + ASKS, {
+                "name": words("Its name, or part of it"), **WHICH,
+                "then": {"type": "array", "items": {"type": "string"},
+                         "description": "Names to click after it, in "
+                                        "order"}}),
+   "type_into": (pc_ui.type_into, "Replace the text in a named box of the "
+                 "front window." + ASKS, {
+                    "name": words("Name of the text box"),
+                    "text": words("The whole text"),
+                    "search": {"type": "boolean", "description":
+                               "Press Enter after it; search boxes only"},
+                    **WHICH}),
    "change_voice": (change_voice, "Change the voice you speak with. A new "
                     "one is downloaded first, 63 MB.",
                     {"name": choice(*C.VOICES)}),
