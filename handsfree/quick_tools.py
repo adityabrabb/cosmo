@@ -298,6 +298,23 @@ def number(low: int, high: int) -> dict:
    return {"type": "integer", "minimum": low, "maximum": high}
 
 
+def hints(looks=False, loses=False, repeats=False, online=False) -> dict:
+   """Purpose: tell the agent what a tool may do.
+   looks: changes nothing. loses: may lose something or cannot be undone.
+   repeats: a second identical call changes nothing more. online: may
+   reach beyond this PC.
+   """
+   return {"readOnlyHint": looks, "destructiveHint": loses,
+           "idempotentHint": repeats, "openWorldHint": online}
+
+
+LOOKS = hints(looks=True, repeats=True)
+ACTS = hints()
+SETS = hints(repeats=True)
+LOSES = hints(loses=True)
+BROWSES = hints(online=True)
+COMMITS = hints(loses=True, online=True)
+
 WINDOW = {"name": words("Part of its title")}
 PATH = {"path": words("Relative to the home folder, e.g. Downloads/a.pdf")}
 ASKS = " Asks the user itself, so call it directly."
@@ -305,91 +322,95 @@ OPTIONAL = {"browser", "times", "model", "which", "only", "search",
             "then"}
 WHICH = {"which": number(1, 50)}
 
-# ----- name: (function, description, inputs)
+# ----- name: (function, description, inputs, hints)
 TOOLS = {
    "open_web": (open_web, "Open any web page or search in one step, e.g. "
                 "https://www.google.com/search?q=...", {
                    "url": words("Full address, already URL-encoded"),
-                   "browser": choice(*BROWSERS)}),
+                   "browser": choice(*BROWSERS)}, BROWSES),
    "open_app": (open_app, "Open an installed app, or switch to it if it is "
-                "open.", {"name": words("Start menu name")}),
+                "open.", {"name": words("Start menu name")}, ACTS),
    "find_files": (pc_files.find_files, "Tell where the user's files and "
                   "folders are, by name, newest first.",
-                  {"words": words("Words the name contains")}),
-   "open_item": (pc_files.open_item, "Open a folder or a document.", PATH),
-   "new_folder": (pc_files.new_folder, "Create a folder.", PATH),
-   "list_windows": (list_windows, "List open windows; * is in front.", {}),
+                  {"words": words("Words the name contains")}, LOOKS),
+   "open_item": (pc_files.open_item, "Open a folder or a document.", PATH,
+                 ACTS),
+   "new_folder": (pc_files.new_folder, "Create a folder.", PATH, SETS),
+   "list_windows": (list_windows, "List open windows; * is in front.", {},
+                    LOOKS),
    "switch_window": (switch_window, "Bring an open window to the front.",
-                     WINDOW),
+                     WINDOW, SETS),
    "arrange_window": (arrange_window, "Resize or snap a window.", {
       **WINDOW, "how": choice("maximize", "minimize", "restore", "left",
-                              "right")}),
+                              "right")}, SETS),
    "close_window": (close_window, "Close one window. A browser window takes "
                     "all its tabs with it, so ask first for browsers.",
-                    WINDOW),
+                    WINDOW, LOSES),
    "show_desktop": (pc_system.show_desktop, "Hide all windows, or bring "
-                    "them back.", {}),
+                    "them back.", {}, ACTS),
    "take_screenshot": (pc_system.take_screenshot, "Save a screenshot for "
-                       "the user.", {}),
+                       "the user.", {}, ACTS),
    "media": (media, "Music, video and volume keys. next skips the song. One "
              "volume step is 2 percent; times is only for volume.",
              {"action": choice(*MEDIA_KEYS, "mute", "unmute"),
-              "times": number(1, 50)}),
+              "times": number(1, 50)}, ACTS),
    "set_brightness": (pc_system.set_brightness, "Set screen brightness.",
-                      {"percent": number(5, 100)}),
+                      {"percent": number(5, 100)}, SETS),
    "open_settings": (pc_system.open_settings, "Open a Windows Settings "
                      "page. background is the wallpaper.",
-                     {"page": choice(*C.SETTINGS_PAGES)}),
-   "pc_status": (pc_system.pc_status, "Time, battery and free space.", {}),
+                     {"page": choice(*C.SETTINGS_PAGES)}, SETS),
+   "pc_status": (pc_system.pc_status, "Time, battery and free space.", {},
+                 LOOKS),
 }
 APP_TOOLS = {
    "move_item": (pc_files.move_item, "Move or rename a file or folder."
                  + ASKS, {**PATH, "to": words(
-                    "New path or existing folder, relative to home")}),
+                    "New path or existing folder, relative to home")}, LOSES),
    "recycle_item": (pc_files.recycle_item, "Delete a file or folder to the "
-                    "Recycle Bin." + ASKS, PATH),
-   "force_quit": (force_quit, "End a frozen app." + ASKS, WINDOW),
+                    "Recycle Bin." + ASKS, PATH, LOSES),
+   "force_quit": (force_quit, "End a frozen app." + ASKS, WINDOW, LOSES),
    "power": (pc_system.power, "Lock, sleep, restart, shut down, or cancel "
              "a shutdown." + ASKS, {"action": choice(
-                "lock", "sleep", "restart", "shutdown", "cancel")}),
+                "lock", "sleep", "restart", "shutdown", "cancel")}, LOSES),
    "send_message": (pc_send.send_message, "Type a message into the empty "
                     "message box that was clicked, and send it." + ASKS, {
                        "text": words("The user's own words, unchanged"),
-                       "to": words("Who or what receives it")}),
+                       "to": words("Who or what receives it")}, COMMITS),
    "write_draft": (pc_send.write_draft, "Type text at the cursor of the "
                    "text box that was clicked, without sending it or "
                    "pressing Enter.", {
-                      "text": words("The whole text")}),
+                      "text": words("The whole text")}, ACTS),
    "read_window": (pc_ui.read_window, "List the names of buttons, links, "
                    "boxes and text in the front window. Much faster than a "
                    "screenshot.", {
-                      "only": words("Show lines with any of these words")}),
+                      "only": words("Show lines with any of these words")},
+                   LOOKS),
    "click": (pc_ui.click, "Click a button, link, tab, menu, item or box in "
              "the front window by its name." + ASKS, {
                 "name": words("Its name, or part of it"), **WHICH,
                 "then": {"type": "array", "items": {"type": "string"},
                          "description": "Names to click after it, in "
-                                        "order"}}),
+                                        "order"}}, COMMITS),
    "point_at": (pc_ui.point_at, "Draw a ring around something in the front "
                 "window to show the user where it is.", {
-                   "name": words("Its name, or part of it"), **WHICH}),
+                   "name": words("Its name, or part of it"), **WHICH}, LOOKS),
    "type_into": (pc_ui.type_into, "Replace the text in a named box of the "
                  "front window." + ASKS, {
                     "name": words("Name of the text box"),
                     "text": words("The whole text"),
                     "search": {"type": "boolean", "description":
                                "Press Enter after it; search boxes only"},
-                    **WHICH}),
+                    **WHICH}, COMMITS),
    "change_voice": (change_voice, "Change the voice you speak with. A new "
                     "one is downloaded first, 63 MB.",
-                    {"name": choice(*C.VOICES)}),
+                    {"name": choice(*C.VOICES)}, SETS),
    "change_agent": (change_agent, "Change which AI answers the user, as in "
                     "'switch to Codex'. Not for opening or showing an app. "
                     "local is the offline model.",
                     {"name": choice(*C.AGENT_NAMES),
-                     "model": choice(*C.MODEL_SPELLINGS)}),
+                     "model": choice(*C.MODEL_SPELLINGS)}, SETS),
    "quit_assistant": (quit_assistant, "Close this voice assistant itself, "
-                      "only when the user asks for that.", {}),
+                      "only when the user asks for that.", {}, SETS),
 }
 
 
@@ -402,11 +423,11 @@ def answer(method: str, params: dict) -> dict:
               "serverInfo": {"name": "pc", "version": "1.0"}}
    if method == "tools/list":
       return {"tools": [
-         {"name": name, "description": about,
+         {"name": name, "description": about, "annotations": given,
           "inputSchema": {"type": "object", "properties": inputs,
                           "required": [i for i in inputs
                                        if i not in OPTIONAL]}}
-         for name, (_, about, inputs) in TOOLS.items()]}
+         for name, (_, about, inputs, given) in TOOLS.items()]}
    if method == "tools/call":
       try:
          text = TOOLS[params["name"]][0](**params.get("arguments") or {})

@@ -30,6 +30,12 @@ REFUSED = [("open_web", {"url": "file:///C:/Windows/System32/calc.exe"}),
            ("close_window", {"name": " "}),
            ("media", {"action": "power_off"}),
            ("no_such_tool", {})]
+HINTS = {"readOnlyHint", "destructiveHint", "idempotentHint",
+         "openWorldHint"}
+LOOKS = {"find_files", "list_windows", "pc_status", "read_window",
+         "point_at"}
+LOSES = {"close_window", "move_item", "recycle_item", "force_quit", "power",
+         "send_message", "click", "type_into"}
 SHOT_SECONDS = 5
 failures = 0
 
@@ -40,6 +46,24 @@ def check(name: str, passed: bool, detail=""):
    failures += not passed
    line = f"{'PASS' if passed else 'FAIL'}  {name}  {detail}"
    print(line.encode("ascii", "replace").decode())
+
+
+def check_hints():
+   """Purpose: check that every tool, Cosmo's too, says what it may do."""
+   ask = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+   done = subprocess.run([sys.executable, str(SERVER), "--app"],
+                         input=json.dumps(ask) + "\n", encoding="utf-8",
+                         stdout=subprocess.PIPE)
+   hints = {tool["name"]: tool.get("annotations", {})
+            for tool in json.loads(done.stdout)["result"]["tools"]}
+   vague = [name for name, given in hints.items() if set(given) != HINTS
+            or not all(type(value) is bool for value in given.values())]
+   check("every tool has all four hints", not vague, vague)
+   for hint, expected in (("readOnlyHint", LOOKS),
+                          ("destructiveHint", LOSES)):
+      marked = {name for name, given in hints.items() if given.get(hint)}
+      check(f"{hint} is on the right tools", marked == expected,
+            sorted(marked ^ expected))
 
 
 def screenshots() -> set:
@@ -113,6 +137,7 @@ def main() -> int:
    tools = request("tools/list")["result"]["tools"]
    check("lists only tools that need no yes", len(tools) == 15
          and "power" not in str([t["name"] for t in tools]))
+   check_hints()
    check("unknown method", "error" in request("nope"))
    for name, inputs in REFUSED:
       failed, text = call(name, inputs)

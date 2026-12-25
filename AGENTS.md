@@ -56,6 +56,8 @@ Keep these safety properties:
   Never in a command line.
 - A tool that is hard to undo calls `require_yes` and belongs in `APP_TOOLS`.
   Its question must come from the real arguments, never from the agent.
+- Every tool ends with its hints (`LOOKS`, `ACTS`, `SETS`, `LOSES`, ...),
+  which other agents use to decide what to ask. If in doubt, choose `LOSES`.
 - Speech never passes through `cmd.exe` or a shell. See `program()`.
 - DeskDive's Confirm prompt stays with the user. Do not approve it in code.
 - Only one DeskDive process can run at a time, so do not register it in
