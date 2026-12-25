@@ -1,11 +1,14 @@
 """Purpose: check the tool server's protocol and its refusals.
 
 Usage: python tests/test_tools.py
-Opens and closes Calculator. Needs no AI agent and no microphone.
+Opens and closes Calculator, hides all windows for a moment, and removes
+the folder and screenshot it makes. Needs no AI agent and no microphone.
 """
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 SERVER = Path(__file__).parent.parent/"handsfree"/"quick_tools.py"
@@ -27,6 +30,7 @@ REFUSED = [("open_web", {"url": "file:///C:/Windows/System32/calc.exe"}),
            ("close_window", {"name": " "}),
            ("media", {"action": "power_off"}),
            ("no_such_tool", {})]
+SHOT_SECONDS = 5
 failures = 0
 
 
@@ -36,6 +40,53 @@ def check(name: str, passed: bool, detail=""):
    failures += not passed
    line = f"{'PASS' if passed else 'FAIL'}  {name}  {detail}"
    print(line.encode("ascii", "replace").decode())
+
+
+def screenshots() -> set:
+   """Purpose: list the saved screenshots, wherever Pictures is."""
+   return {shot for home in (Path.home(), Path.home()/"OneDrive")
+           for shot in (home/"Pictures"/"Screenshots").glob("*.png")}
+
+
+def check_folder(call):
+   """Purpose: check new_folder, then remove what it made."""
+   name = f"Downloads/cosmo test {os.getpid()}"
+   failed, text = call("new_folder", {"path": name})
+   check("creates a folder", not failed and (Path.home()/name).is_dir(),
+         text)
+   failed, text = call("new_folder", {"path": name})
+   check("refuses to create it twice", failed, text)
+   (Path.home()/name).rmdir()
+
+
+def check_screenshot(call):
+   """Purpose: check that a screenshot is saved, then remove it."""
+   before = screenshots()
+   call("take_screenshot", {})
+   deadline = time.monotonic() + SHOT_SECONDS
+   while not (new := screenshots() - before):
+      if time.monotonic() > deadline:
+         break
+      time.sleep(0.1)
+   check("saves one screenshot", len(new) == 1, len(new))
+   for shot in new:
+      shot.unlink()
+
+
+def check_windows(call):
+   """Purpose: hide all windows, then bring Calculator back."""
+   def in_front() -> bool:
+      return "* Calculator" in call("list_windows", {})[1]
+
+   call("switch_window", {"name": "calculator"})
+   shown = in_front()
+   call("show_desktop", {})
+   time.sleep(1)                # Windows animates it
+   check("shows the desktop", shown and not in_front())
+   call("show_desktop", {})
+   time.sleep(1)
+   failed, text = call("switch_window", {"name": "calculator"})
+   check("switches to a window", not failed and in_front(), text)
 
 
 def main() -> int:
@@ -68,8 +119,11 @@ def main() -> int:
       check(f"refuses {name} {inputs}", failed, text)
    failed, text = call("open_app", {"name": "calculator"})
    check("opens an app", not failed and "Calculator" in text, text)
+   check_windows(call)
    failed, text = call("close_window", {"name": "calculator"})
    check("closes a window", text.startswith("Closed"), text)
+   check_folder(call)
+   check_screenshot(call)
    server.stdin.close()
    check("exits cleanly", server.wait(5) == 0)
    return failures
