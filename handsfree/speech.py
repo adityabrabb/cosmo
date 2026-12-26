@@ -35,6 +35,11 @@ class Segmenter:
       self.silence = 0.0
       self.patience = 0.0        # longer or shorter wait for the end
 
+   def trust_room(self):
+      """Purpose: judge the room anew, because the user is the one talking."""
+      self.levels.clear()
+      self.noisy = False
+
    def push(self, block: np.ndarray, echo: float = 0.0, loud=None,
             missed: int = 0):
       """Purpose: add one block; return a finished sentence or None.

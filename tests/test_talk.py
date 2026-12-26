@@ -1,7 +1,7 @@
 """Purpose: check that talking with Cosmo feels like a conversation.
 
 Usage: python tests/test_talk.py [claude | codex | opencode | local] [model]
-It speaks silently, takes about two minutes and uses your agent's quota.
+It speaks silently, takes about three minutes and uses your agent's quota.
 """
 import re
 import sys
@@ -22,6 +22,12 @@ SPEECH = {
    "cut": "What is the name of the turtle?",
    "on": "Nice. Carry on with the story.",
    "day": "I had a really bad day today.",
+   "more": "First I missed the bus, so I had to walk to college in the rain, "
+           "and then my laptop died in the middle of my presentation, so I "
+           "had to explain the whole project without a single slide.",
+   "end": "And when I finally came home my brother had eaten all of the "
+          "biryani that I was looking forward to since the morning, and he "
+          "did not even say sorry to me.",
 }
 
 
@@ -71,6 +77,11 @@ def drive(app: App, clips: dict):
       check("small talk gets an answer", "'IGNORE" not in text,
             f"{sound:.1f}s")
       until(lambda: not app.speaking, 20)
+      for key in ("more", "end"):
+         text, _ = reply_to(key)
+         until(lambda: not app.speaking, 20)
+      check("a long talk is no noise", app.in_chat and
+            "'IGNORE" not in text)
 
       app.chatted = app.speaker.ended = -C.CHAT_SECONDS
       check("quiet ends the conversation", not app.in_chat)

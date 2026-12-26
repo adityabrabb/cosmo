@@ -49,6 +49,8 @@ class App:
       self.chatted = 0.0        # when he last took part in it
       self.fillers = 0          # how many were said
       self.filled = True        # nothing to bridge now
+      self.expected = False     # the user is surely waiting for an answer
+      self.answered = False     # he answered in a conversation just now
       self.hearing = False
       self.echoes = 0           # times this mic heard our own voice
       self.requests = queue.Queue()
@@ -200,6 +202,10 @@ class App:
             self.hearing = False
             self.speaker.resume()
             continue
+         if self.answered:
+            # ----- Much talk is no noise if it is talk with him
+            self.answered = False
+            segmenter.trust_room()
          echo = self.speaker.echo_level()
          block, loud = gate.pick(block, without_us, echo > 0)
          clean = self.speaker.clean = gate.works
@@ -426,6 +432,7 @@ class App:
       """Purpose: give the open approval question the user's answer."""
       if self.asking:
          self.log(f"  approval: {'yes' if yes else 'no'}")
+         self.filled = True        # "On it" would sound wrong after a no
          approval.write(approval.ANSWER,
                         {"id": self.asking["id"], "yes": yes})
 
@@ -443,8 +450,9 @@ class App:
          self.current = text
          self.replaced = False
          self.begun = begun = time.monotonic()
-         self.filled = not (self.in_chat or self.called)
-         if not self.filled:
+         self.filled = False
+         self.expected = self.in_chat or self.called
+         if self.expected:
             self.speaker.prepare()
          model = self.agent.chosen_model
          try:
@@ -546,18 +554,27 @@ class App:
    def _speak_part(self, part: str, first: bool):
       """Purpose: say the next words of a reply that is still arriving."""
       self.filled = True
+      self.answered = self.in_chat
       self.chatted = time.monotonic()
       self.last_reply = part if first else f"{self.last_reply} {part}"
       self.speaker.say(part, True, first)
 
    def _bridge(self):
-      """Purpose: say a word when an answer in a conversation takes long."""
+      """Purpose: say a word when an answer or a silent job takes long.
+      Only a job, or a conversation, shows that the speech was for him.
+      """
+      took = time.monotonic() - self.begun
+      job = self.agent.calls > 0
       if (self.filled or self.speaking or self.asking or self.hearing
-            or time.monotonic() - self.begun < C.FILLER_SECONDS):
+            or not (job or self.expected)
+            or took < (C.PROGRESS_FIRST_SECONDS if job
+                       else C.FILLER_SECONDS)):
          return
       self.filled = True
-      filler = C.FILLERS[self.fillers % len(C.FILLERS)]
-      self.fillers += 1
+      filler = C.JOB_FILLER
+      if not job:
+         filler = C.FILLERS[self.fillers % len(C.FILLERS)]
+         self.fillers += 1
       self.log(f"filler: {filler!r}")
       self.speaker.say(filler)
 

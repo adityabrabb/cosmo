@@ -42,6 +42,7 @@ class BaseAgent:
       self.blocked_first = False   # ...and was so before this turn acted
       self.reviewing = False       # DeskDive is showing a Confirm prompt
       self.results = 0
+      self.calls = 0               # tools used in this turn
       self.context = 0             # tokens the conversation now holds
       self.recent = collections.deque(maxlen=C.KEPT_TURNS)
       self.notes = ""
@@ -112,7 +113,7 @@ class BaseAgent:
 
    def _run(self, text: str) -> str:
       """Purpose: mark the agent busy for the length of one turn."""
-      self.results = 0
+      self.results = self.calls = 0
       self.progress = ""
       self.delivered = self.quiet = False
       self.blocked_first = False
@@ -128,6 +129,7 @@ class BaseAgent:
 
    def note_call(self, name: str, inputs: dict):
       """Purpose: log one tool call without DeskDive's bookkeeping."""
+      self.calls += 1
       shown = {k: v for k, v in (inputs or {}).items() if k != "envelope"}
       self.log(f"  {name} {json.dumps(shown)[:160]}")
 

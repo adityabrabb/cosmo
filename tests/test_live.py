@@ -150,7 +150,8 @@ def working(app: App, clips: dict, play):
    play(clips["hunt"])
    text = wait_log(r"reply after .*\n", start)
    if app.agent.NAME != "local":     # the offline one is too brief for it
-      check("speaks progress during a long job", "progress:" in text,
+      check("speaks progress during a long job", bool(
+            re.search("progress:|filler:", text)),
             re.findall("progress: (.*)", text))
    until(lambda: not app.speaking, 20)
 

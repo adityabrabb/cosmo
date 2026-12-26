@@ -232,6 +232,7 @@ NAME_LIKENESS = 0.8          # accepts "Kosmo" and "Cosmos"
 # ----- Said in a conversation when the answer takes long, as people do
 FILLERS = ("Let me see.", "One second.", "Let me think.", "Hold on.")
 FILLER_SECONDS = 2.2         # most answers have begun by then
+JOB_FILLER = "On it."        # said in any job that is long and still silent
 # ----- Spoken progress during long jobs
 PROGRESS_FIRST_SECONDS = 6     # quicker jobs only get their result spoken
 PROGRESS_SILENCE_SECONDS = 25  # then say that it is still working
@@ -298,9 +299,13 @@ RULES = (
    "opinions and humour, and say one to three short sentences, more only "
    "if they want a story or an explanation. Ask something back only when "
    "you are curious, not every time. Never offer help, list options or "
-   "sum up what they said. If they speak to someone else, or only said "
-   f"something like okay that needs no answer, reply {IGNORE_TOKEN}. After "
-   "a job on the PC, still say just the result.\n"
+   "sum up what they said. The microphone still hears the whole room, "
+   "though. A presenter, an advert, a broadcast, a narrated story and "
+   "people talking to each other are not your friend, even if they say "
+   "'you': if words sound like that and do not follow from your "
+   f"conversation, reply {IGNORE_TOKEN}. Do the same if your friend only "
+   "said something like okay that needs no answer. After a job on the PC, "
+   "still say just the result.\n"
    "A note that you were cut off means the user spoke over your reply and "
    "heard nothing after the quoted words. Answer what they said first. If "
    "the rest still matters, come back to it in your own words, such as "

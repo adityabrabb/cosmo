@@ -121,7 +121,7 @@ def drive(app: App, clips: dict):
             "fresh start" in text and "300" in text.split("reply after")[-1])
       start = len(C.LOG_FILE.read_text(encoding="utf-8"))
       play("long")
-      wait_log(r"desktop_act", start)
+      wait_log(r"desktop_act|  click", start)
       begun = time.monotonic()
       play("stop")
       text = wait_log(r"reply after .*\n", start)
