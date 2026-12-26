@@ -43,7 +43,9 @@ END_SILENCE_SECONDS = _user.get("pause_seconds", 0.9)
 UNFINISHED_SECONDS = 1.0     # wait this much longer after "open it and..."
 UNFINISHED_WORDS = {"and", "or", "but", "because", "if", "to", "the", "a",
                     "an", "of", "with", "for", "from", "my", "your", "um",
-                    "uh"}
+                    "uh", "so", "like", "when", "i", "is", "was"}
+FINISHED_SECONDS = 0.35      # and this much shorter after a whole sentence
+FINISHED_WORDS = 3           # fewer may be only its beginning
 QUIETER = 0.6                # words may trail off to this share of the limit
 MIN_VOICED_SECONDS = 0.25    # shorter sounds are clicks and coughs
 MAX_SPEECH_SECONDS = 25.0
@@ -57,7 +59,7 @@ MAX_SPEECH_RMS = 2500        # never demand more than this
 NOISY_SPEECH_SECONDS = 8.0   # do not wait for silence that never comes
 PEEK_SILENCE_SECONDS = 0.3   # start to transcribe this early in a pause
 PEEK_VOICED_SECONDS = 1.6    # act on "stop" or "yes" at once if so short
-BARGE_IN_SECONDS = 0.4       # this much sound pauses the reply
+BARGE_IN_SECONDS = 0.5       # this much sound pauses the reply; "yeah" is less
 NOISE_CHECK_SECONDS = 1.0    # then it carries on if that was no speech
 
 # ----- Voices, all made on this computer by Piper: name -> (folder, SHA-256)
@@ -86,6 +88,8 @@ VOICE_SPEED = _user.get("voice_speed", 1.0)
 VOICE_VOLUME = _user.get("voice_volume", 1.0)   # 0 to 1
 VOICE_RATE = 22050           # samples per second
 VOICE_THREADS = 4
+SPEAKER_SECONDS = 5          # opening it takes 0.5 s, so it stays open so long
+SPEAKER_DELAY = 0.2          # from handing over sound to hearing it
 CLAUSE_LETTERS = 25          # speak in pieces of at least this length
 # ----- Loud speakers leak into the microphone. Measured on a laptop: nothing
 # ----- at 40% volume, bursts of 340 at 60%, 820 at 80% and 2500 at 100%
@@ -106,7 +110,7 @@ ECHO_LEARNING = 0.03
 PROOF_BLOCKS = 200           # loud moments of our voice that are remembered
 PROOF_NEEDED = 10            # so many show whether Windows removes it
 PROOF_SHARE = 0.25           # chatter may cover the others
-CLEAN_BARGE_IN_SECONDS = 0.25   # sure that it is the user, so pause sooner
+CLEAN_BARGE_IN_SECONDS = 0.4    # sure that it is the user, so pause sooner
 GOODBYE_SECONDS = 6
 CLOSING_MS = 10000           # for the last Cosmo, if it is just closing
 
@@ -138,6 +142,13 @@ STOP_WORDS = {"stop", "stop it", "cancel", "stop stop", "stop now",
               "stop talking", "stop please", "please stop", "okay stop",
               "ok stop", "wait stop", "shut up", "be quiet", "quiet",
               "enough", "thats enough"}
+# ----- Said over its reply, these mean "I'm listening", not "let me speak"
+NODS = {"yeah", "yeah yeah", "yes", "yep", "yup", "ya", "mhm", "mm hmm",
+        "mmhmm", "mm", "mmm", "hmm", "uh huh", "right", "ok", "okay", "i see",
+        "oh", "oh okay", "oh ok", "ah", "ah okay", "sure", "cool", "nice",
+        "great", "wow", "true", "exactly", "got it", "alright", "all right",
+        "i know", "makes sense", "haha", "ha ha", "interesting", "okay okay",
+        "oh wow", "oh nice", "go on", "really"}
 # ----- Said while it works, these replace the request it is working on
 CORRECTIONS = ("no", "wait", "actually", "i mean", "sorry", "scratch that",
                "forget that", "never mind", "nevermind", "instead")
@@ -207,9 +218,20 @@ GREETINGS = {"hey", "hi", "hello", "ok", "okay", "yo", "oi", "so"}
 # ----- Put before a request in a noisy room, so the agent knows
 CALLED = ("(I called you by name, so this is for you. A video may be mixed "
           "in, and words may be misheard.) ")
+# ----- Put before what is said in a conversation, which his name begins
+CHATTING = "(In conversation) "
+CHAT_SECONDS = 30            # quiet for this long ends it
+# ----- Put before the first words after a reply that was not heard to its end
+CUT_OFF = '(You were cut off right after "...{heard}") '
+CUT_OFF_EARLY = "(You were cut off before the user heard any of your reply) "
+HEARD_WORDS = 8              # enough to find the place
+MARKS = re.compile(r"^(?:\((?:You were cut off|In conversation).*?\) )+")
 NAME_CONFIDENCE = -0.65      # a lone name: clear ones score above -0.5
 NAME_LIKENESS = 0.8          # accepts "Kosmo" and "Cosmos"
 
+# ----- Said in a conversation when the answer takes long, as people do
+FILLERS = ("Let me see.", "One second.", "Let me think.", "Hold on.")
+FILLER_SECONDS = 2.2         # most answers have begun by then
 # ----- Spoken progress during long jobs
 PROGRESS_FIRST_SECONDS = 6     # quicker jobs only get their result spoken
 PROGRESS_SILENCE_SECONDS = 25  # then say that it is still working
@@ -269,6 +291,22 @@ RULES = (
    "Replies are read aloud: one short plain sentence, no markdown. "
    "Replies come out longer than you estimate, so aim for about 15 words "
    "unless the user asks for more or safety information needs it.\n"
+   f"A message marked {CHATTING.strip()} comes while the two of you are "
+   "talking, so it is probably for you even if it has nothing to do with "
+   "the PC, and it may refer to anything said before. Then talk like a "
+   "friend on the phone: react to what they said, use contractions, have "
+   "opinions and humour, and say one to three short sentences, more only "
+   "if they want a story or an explanation. Ask something back only when "
+   "you are curious, not every time. Never offer help, list options or "
+   "sum up what they said. If they speak to someone else, or only said "
+   f"something like okay that needs no answer, reply {IGNORE_TOKEN}. After "
+   "a job on the PC, still say just the result.\n"
+   "A note that you were cut off means the user spoke over your reply and "
+   "heard nothing after the quoted words. Answer what they said first. If "
+   "the rest still matters, come back to it in your own words, such as "
+   "'anyway, as I was saying'; if not, drop it. Never repeat what they "
+   "heard. If they say go on, carry on from that place. If they told you "
+   "to stop, carry on only when they ask.\n"
    "The user may speak while you work. Such a message changes or adds to "
    "the job if it is meant for you; otherwise carry on without mentioning "
    "it. If a job needs more than about three steps, write one short plain "
@@ -344,7 +382,7 @@ LOCAL_RULES = (
    "speaks to you. "
    "Use the one right tool at once, then answer in one short plain "
    "sentence. Answer questions and sums yourself, without a tool, in "
-   "digits.\n"
+   "digits. If the user just wants to talk, talk like a friend.\n"
    "- Music or video: media. Skip means next. Too loud means volume_down, "
    "too quiet means volume_up, with times 10.\n"
    "- Too bright or too dark: set_brightness.\n"

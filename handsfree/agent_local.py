@@ -88,12 +88,15 @@ class LocalAgent(BaseAgent):
       history makes a small model slower and repeat old actions.
       """
       self.stopped = False
+      # ----- The notes would only confuse a small model
+      chatting = C.CHATTING in text
+      text = C.MARKS.sub("", text)
       called = text.startswith(C.CALLED)
       text = text.removeprefix(C.CALLED)
-      if not called and not self._for_me(text):
+      if not called and not chatting and not self._for_me(text):
          return C.IGNORE_TOKEN
       short = len(text.split()) <= C.REFERS_WORDS
-      if not (short and C.REFERS_BACK.search(text)):
+      if not (chatting or short and C.REFERS_BACK.search(text)):
          self.messages = []
       start = len(self.messages)
       self.messages.append({"role": "user", "content": text})

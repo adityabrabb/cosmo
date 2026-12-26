@@ -15,7 +15,8 @@ already use. No wake word, no key to hold, no chat window.
   command-line agent, on its own sign-in. Say "run on Codex" to switch.
 - **Works offline too**, with a small model on your PC.
 - **You can interrupt.** Talk while he works or speaks: he stops, answers or
-  changes course.
+  changes course, then picks up where he was. A "yeah" does not stop him.
+- **You can just chat.** Say his name to begin; half a minute of quiet ends it.
 - **Asks first.** Deleting, moving, force-quitting and power need your spoken
   yes, and the app itself checks it.
 - **Knows when you mean him.** Room talk gets no answer. Say "I'm not talking

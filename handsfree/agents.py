@@ -40,7 +40,7 @@ def save_agent(agent, model: str):
                            encoding="utf-8")
 
 
-def choose_agent(log, on_reply=print):
+def choose_agent(log, on_reply=print, on_part=print):
    """Purpose: return the agent to start with."""
    name, model = saved_agent()
    if name in ("claude", "codex") and not online():
@@ -51,15 +51,16 @@ def choose_agent(log, on_reply=print):
          raise RuntimeError(f"config.toml: no agent is called {C.AGENT}")
       raise RuntimeError("No AI yet: install Claude Code, Codex or Ollama")
    log(f"agent: {name}")
-   agent = make_agent(name, log, on_reply)
+   agent = make_agent(name, log, on_reply, on_part)
    if name == "claude" and model:
       agent.chosen_model = model
    return agent
 
 
-def make_agent(name: str, log, on_reply):
+def make_agent(name: str, log, on_reply, on_part=print):
    """Purpose: create one agent."""
    agent = AGENTS[name](log, on_reply)
+   agent.on_part = on_part
    # ----- The model in config.toml belongs to the agent chosen there
    agent.chosen_model = C.MODEL if name == configured() else ""
    return agent

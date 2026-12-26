@@ -23,7 +23,8 @@ from agents import (choices, choose_agent, installed, make_agent,
 from echo import EchoGate
 from pill import Pill
 from speech import (Microphone, Segmenter, Transcriber, after_name,
-                    has_model, is_correction, is_no, is_quit, is_standby,
+                    has_model, is_correction, is_finished, is_no, is_nod,
+                    is_quit, is_standby,
                     is_stop, is_unfinished, is_yes, plain, wanted_agent,
                     wanted_model)
 from voice import Speaker
@@ -44,6 +45,10 @@ class App:
       self.standby = False      # waiting for its name
       self.noisy = False        # a video or people are talking
       self.called = False       # by name, so it owes an answer
+      self.chatting = False     # his name began a conversation
+      self.chatted = 0.0        # when he last took part in it
+      self.fillers = 0          # how many were said
+      self.filled = True        # nothing to bridge now
       self.hearing = False
       self.echoes = 0           # times this mic heard our own voice
       self.requests = queue.Queue()
@@ -82,6 +87,16 @@ class App:
       last = max(self.talked, self.speaker.ended)
       return (self.speaking or self.agent.busy.is_set()
               or time.monotonic() - last < C.TALK_SECONDS)
+
+   @property
+   def in_chat(self) -> bool:
+      """Purpose: tell whether the user is in a conversation with him.
+      People nearby cannot keep it going; only his own answers do.
+      """
+      if self.chatting and not (self.speaking or self.agent.busy.is_set()):
+         last = max(self.chatted, self.speaker.ended)
+         self.chatting = time.monotonic() - last < C.CHAT_SECONDS
+      return self.chatting and not self.standby and not self.noisy
 
    def toggle_mute(self):
       """Purpose: turn listening off or on."""
@@ -151,7 +166,7 @@ class App:
          raise RuntimeError("My first start needs the internet")
       if deskdive_running():
          raise RuntimeError("Close the other DeskDive window, then reopen")
-      self.agent = choose_agent(self.log, self._speak)
+      self.agent = choose_agent(self.log, self._speak, self._speak_part)
       self.agent.start()
       self.speaker = Speaker(self.log)
       lean.calm_gpu()
@@ -207,7 +222,7 @@ class App:
             text = transcriber.text(np.concatenate(segmenter.active),
                                     talking=True)
             if text and self._interrupts(text):
-               self.speaker.hush()
+               self._hush()
             else:
                # ----- A fan or its own voice must not keep it silent
                noise = True
@@ -217,12 +232,14 @@ class App:
          if early is not None:
             guess = (segmenter.voiced, hint,
                      transcriber.text(early, hint, self.talking))
-            segmenter.patience = (C.UNFINISHED_SECONDS*
-                                  is_unfinished(guess[2]))
+            segmenter.patience = (
+               C.UNFINISHED_SECONDS*is_unfinished(guess[2])
+               - C.FINISHED_SECONDS*is_finished(guess[2]))
             if (not self.standby and segmenter.voiced <= C.PEEK_VOICED_SECONDS
                   and self._urgent(guess[2])):
                segmenter.reset()
                guess = ()
+               held = False
          if audio is not None:
             # ----- Nothing was said since the pause began: it is known
             if guess[:2] == (segmenter.last_voiced, hint):
@@ -272,6 +289,21 @@ class App:
       answer = is_yes(text) or plain(text) == "no"
       return is_stop(text) or is_quit(text) or bool(self.asking) and answer
 
+   def _is_nod(self, text: str) -> bool:
+      """Purpose: tell whether the user only agrees while he speaks.
+      After a question of his, the same words are an answer.
+      """
+      return (is_nod(text) and self.speaking and not self.asking
+              and not self.speaker.is_asking())
+
+   def _hush(self):
+      """Purpose: fall silent, and stay so for the rest of this reply.
+      What the agent says after its next step is news, so that is spoken.
+      """
+      if self.agent.busy.is_set():
+         self.agent.quiet = self.speaking or self.agent.delivered
+      self.speaker.hush()
+
    def _interrupts(self, text: str) -> bool:
       """Purpose: tell whether these words should silence the reply.
       Over a video or a crowd, only its name or a key phrase does.
@@ -279,12 +311,15 @@ class App:
       if (after_name(text, self.noisy) is not None
             or self._is_key_phrase(text)):
          return True
+      if self._is_nod(text):
+         return False
       return not self.noisy and not self.speaker.is_echo(
          plain(text).split(), True)
 
    def _urgent(self, text: str) -> bool:
       """Purpose: act on a key phrase without waiting for more words."""
-      known = self._is_key_phrase(after_name(text, self.noisy) or text)
+      known = (self._is_key_phrase(after_name(text, self.noisy) or text)
+               or self._is_nod(text))
       if known:
          self._heard(text)
       return known
@@ -304,8 +339,11 @@ class App:
          self.echoes += 1
          self.log("  that was my own voice")
          return
+      if self._is_nod(text):
+         self.log("  just a nod")
+         return
       if self._interrupts(text):
-         self.speaker.hush()
+         self._hush()
       called = after_name(text, self.noisy)
       # ----- The agent gets every word: "change the look of Cosmo and..."
       # ----- is about the name, not a call
@@ -314,6 +352,11 @@ class App:
          approval.note_heard(text)
       text = called or text      # "Cosmo, stop" means "stop"
       self.called = bool(called)
+      if called is not None:
+         self.chatting = True
+         self.chatted = time.monotonic()
+      if self.in_chat:
+         request = C.CHATTING + request
       if self.asking and (is_yes(text) or is_no(text)):
          self._answer(is_yes(text))
       elif is_quit(text):
@@ -321,6 +364,7 @@ class App:
       elif is_standby(text):
          self._cancel()
          self.standby = True
+         self.chatting = False
          self.log("  standing by")
          self.speaker.say(f"Okay. Say {C.NAME} when you need me.")
       elif wanted_model(text):
@@ -336,7 +380,7 @@ class App:
       elif is_stop(text):
          self._cancel()
       elif not self.agent.busy.is_set():
-         self.requests.put(request)
+         self.requests.put(self._cut_off() + request)
       elif is_correction(text):
          # ----- "Open the... no wait" arrives as two sentences
          self.replaced = True
@@ -344,10 +388,21 @@ class App:
          self.requests.put(
             f"(I just cancelled my request {self.current!r}. Do only what "
             f"I say next.) {text}")
-      elif self.agent.steer(request):
-         self.log("  passed on mid-job")
       else:
-         self.requests.put(request)
+         request = self._cut_off() + request
+         if self.agent.steer(request):
+            self.log("  passed on mid-job")
+         else:
+            self.requests.put(request)
+
+   def _cut_off(self) -> str:
+      """Purpose: tell the agent how much of its last reply was heard."""
+      heard = self.speaker.take_cut_off()
+      if heard is None:
+         return ""
+      last = " ".join(heard.split()[-C.HEARD_WORDS:])
+      self.log(f"  he had said: ...{last}")
+      return C.CUT_OFF.format(heard=last) if last else C.CUT_OFF_EARLY
 
    def _if_called(self, text: str) -> str:
       """Purpose: on standby, react to the name and to nothing else.
@@ -388,6 +443,9 @@ class App:
          self.current = text
          self.replaced = False
          self.begun = begun = time.monotonic()
+         self.filled = not (self.in_chat or self.called)
+         if not self.filled:
+            self.speaker.prepare()
          model = self.agent.chosen_model
          try:
             reply = self.agent.ask(text)
@@ -405,7 +463,10 @@ class App:
          if self.replaced:
             self.log("cancelled for a correction")
             continue
-         self._speak(reply)
+         if self.agent.delivered:
+            self.called = False
+         else:
+            self._speak(reply)
          # ----- Logged last, so a reader finds everything in place
          self.log(f"reply after {time.monotonic() - begun:.1f}s: {reply!r}")
          try:
@@ -430,7 +491,7 @@ class App:
          return
       self.switching = True
       try:
-         new = make_agent(name, self.log, self._speak)
+         new = make_agent(name, self.log, self._speak, self._speak_part)
          new.recent = old.recent
          # ----- A small model does better without the older exchanges
          new.notes = "" if name == "local" else new.history()
@@ -480,8 +541,25 @@ class App:
          self.log("  called, but not understood")
       self.called = False
       if not is_ignore(reply):
-         self.last_reply = reply
-         self.speaker.say(reply)
+         self._speak_part(reply, True)
+
+   def _speak_part(self, part: str, first: bool):
+      """Purpose: say the next words of a reply that is still arriving."""
+      self.filled = True
+      self.chatted = time.monotonic()
+      self.last_reply = part if first else f"{self.last_reply} {part}"
+      self.speaker.say(part, True, first)
+
+   def _bridge(self):
+      """Purpose: say a word when an answer in a conversation takes long."""
+      if (self.filled or self.speaking or self.asking or self.hearing
+            or time.monotonic() - self.begun < C.FILLER_SECONDS):
+         return
+      self.filled = True
+      filler = C.FILLERS[self.fillers % len(C.FILLERS)]
+      self.fillers += 1
+      self.log(f"filler: {filler!r}")
+      self.speaker.say(filler)
 
    def _requested(self):
       """Purpose: do what the agent asked of the app itself."""
@@ -511,6 +589,7 @@ class App:
          if not busy_since:
             busy_since = quiet_since = now
             said = ""
+         self._bridge()
          if self.speaking or self.asking or self.hearing:
             quiet_since = now
          elif now - busy_since > C.PROGRESS_FIRST_SECONDS:
@@ -518,7 +597,8 @@ class App:
             if news and news != said and not is_ignore(news):
                said = news
                self.log(f"progress: {news!r}")
-               self.speaker.say(news)
+               if not self.agent.STREAMS:     # else it was said at once
+                  self.speaker.say(news)
             elif now - quiet_since > C.PROGRESS_SILENCE_SECONDS:
                self.log("progress: still working")
                self.speaker.say("Still working on it.")

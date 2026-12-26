@@ -29,7 +29,11 @@ class Speaker:
       self.lock = threading.Lock()
       self.sounding = threading.Lock()   # held while sound goes out
       self.problem = ""            # why nothing can be heard
-      self.said = ""
+      self.said = ""               # the line being spoken
+      self.said_before = ""        # and the one before it
+      self.reply = False           # that line is part of an agent's reply
+      self.heard = ""              # what the user has heard of that reply
+      self.cut_off = None          # ...when they spoke over it
       self.ended = 0.0
       self.sounded = 0.0           # when sound last went out
       self.gain = 1.0
@@ -38,6 +42,7 @@ class Speaker:
       self.voice = saved_voice()   # the voice wanted
       self.loaded = ""             # the voice in memory
       self.engine = None
+      self.output = None           # the open speaker
       threading.Thread(target=self._run, daemon=True).start()
 
    # ----- What the app calls
@@ -46,18 +51,43 @@ class Speaker:
       """Purpose: tell whether anything is being or will be spoken."""
       return self.pending > 0
 
-   def say(self, text: str):
-      """Purpose: queue a line and return at once."""
+   def say(self, text: str, reply=False, first=True):
+      """Purpose: queue a line and return at once.
+      A reply may come in parts; first marks where a new one begins.
+      """
       with self.lock:
          self.pending += 1
-      self.lines.put(text)
+      self.lines.put((text, reply, first))
+
+   def prepare(self):
+      """Purpose: open the speaker now, because a reply is coming."""
+      self.lines.put(("", False, False))
 
    def hush(self):
-      """Purpose: stop speaking now and drop what was queued."""
+      """Purpose: stop speaking now and drop what was queued.
+      What was heard of a reply is kept, so the agent can be told.
+      """
       with self.lock:
-         if self.pending:
+         if self.pending and not self.cancelled.is_set():
+            waiting = [line[1] for line in list(self.lines.queue)]
+            if self.reply:
+               self.cut_off = self.heard
+            elif any(waiting):
+               self.cut_off = ""
             self.cancelled.set()
       self.playing.set()
+
+   def take_cut_off(self):
+      """Purpose: return what was heard of a reply that was cut off, once.
+      Returns None if the last one was heard to its end.
+      """
+      heard, self.cut_off = self.cut_off, None
+      return heard
+
+   def is_asking(self) -> bool:
+      """Purpose: tell whether a question is being spoken or will be."""
+      return self.speaking and any("?" in text for text in (
+         self.said, *(line[0] for line in list(self.lines.queue))))
 
    def hold(self):
       """Purpose: pause while the user may be speaking."""
@@ -72,6 +102,7 @@ class Speaker:
       deadline = time.monotonic() + seconds
       while self.speaking and time.monotonic() < deadline:
          time.sleep(0.05)
+      time.sleep(C.SPEAKER_DELAY)
 
    def is_echo(self, words: list, strict: bool) -> bool:
       """Purpose: tell whether the microphone heard this voice.
@@ -82,7 +113,8 @@ class Speaker:
       if (self.clean or not recent or not words
             or (len(words) < 4 and not strict)):
          return False
-      spoken = set(re.findall("[a-z]+", self.said.lower()))
+      spoken = set(re.findall(
+         "[a-z]+", f"{self.said_before} {self.said}".lower()))
       return sum(w in spoken for w in words) >= 0.75*len(words)
 
    def echo_level(self) -> float:
@@ -112,20 +144,60 @@ class Speaker:
       """Purpose: speak lines one after the other, for ever."""
       self._load()
       while True:
-         text = self.lines.get()
          try:
+            text, reply, first = self.lines.get(
+               timeout=C.SPEAKER_SECONDS if self.output else None)
+         except queue.Empty:
+            self._close()
+            continue
+         try:
+            if not text:
+               self._open()
+               continue
             if not self.cancelled.is_set():
+               self.said_before = self.said
                self.said = text
+               self.reply = reply
+               if reply and first:
+                  self.heard = ""
+                  self.cut_off = None
                self._speak(text)
          except Exception as error:
+            self._close()
             self.log(f"could not speak: {type(error).__name__} {error}")
             self.problem = "I can't find a speaker to talk through"
+            if not text:
+               continue
          with self.lock:
             self.pending -= 1
+            self.reply = False
             self.ended = time.monotonic()
             if not self.pending:
                self.cancelled.clear()
       # end for ever
+
+   def _open(self):
+      """Purpose: open the speaker Windows uses now, if it is closed."""
+      import sounddevice
+      if self.output:
+         return
+      self.sounding.acquire()
+      try:
+         self.output = sounddevice.OutputStream(
+            samplerate=C.VOICE_RATE, channels=1, dtype="float32")
+      except Exception:
+         self.sounding.release()
+         raise
+      self.output.start()
+
+   def _close(self):
+      """Purpose: release the speaker."""
+      output, self.output = self.output, None
+      if output:
+         try:
+            output.close()
+         finally:
+            self.sounding.release()
 
    def _load(self):
       """Purpose: load the wanted voice; keep the old one if that fails."""
@@ -146,35 +218,34 @@ class Speaker:
       if self.engine and not self.cancelled.is_set():
          begun = time.monotonic()
          self._limit()
-         with self.sounding:
-            self._play(speech(self.engine, text))
+         self._open()
+         self._play(speech(self.engine, text))
          self.problem = ""
          how = "was cut off" if self.cancelled.is_set() else "spoke"
          self.log(f"{how} after {time.monotonic() - begun:.1f}s")
 
    def _play(self, chunks):
       """Purpose: play audio as it arrives; stop or hold on request."""
-      import sounddevice
-      audio = next(chunks, None)
-      if audio is None:
-         return
-      with sounddevice.OutputStream(samplerate=C.VOICE_RATE, channels=1,
-                                    dtype="float32") as output:
-         while audio is not None:
-            for start in range(0, len(audio), STEP):
-               while not self.playing.wait(0.05):
-                  if self.cancelled.is_set():
-                     break
+      for words, audio in chunks:
+         before = self.heard
+         words = words.split()
+         for start in range(0, len(audio), STEP):
+            while not self.playing.wait(0.05):
                if self.cancelled.is_set():
-                  output.abort()
-                  return
-               # ----- Never louder than full scale, whatever arrives
-               step = np.clip(audio[start:start + STEP], -1, 1)
-               output.write(step.reshape(-1, 1)*np.float32(self.gain))
-               self.sounded = time.monotonic()
-            # end for each step
-            audio = next(chunks, None)
-         # end while audio arrives
+                  break
+            if self.cancelled.is_set():
+               # ----- Drop what the speaker still holds, for silence at once
+               self.output.abort()
+               self.output.start()
+               return
+            # ----- Never louder than full scale, whatever arrives
+            step = np.clip(audio[start:start + STEP], -1, 1)
+            self.output.write(step.reshape(-1, 1)*np.float32(self.gain))
+            self.sounded = time.monotonic()
+            count = round(len(words)*min(1, (start + STEP)/len(audio)))
+            self.heard = " ".join([before, *words[:count]]).strip()
+         # end for each step
+      # end for each clause
 
 
 def saved_voice() -> str:
@@ -186,14 +257,16 @@ def saved_voice() -> str:
 
 
 def speech(engine, text: str):
-   """Purpose: yield the audio of each clause as it is made.
+   """Purpose: yield (words, audio) of each clause as it is made.
    The first clause is ready much sooner than a whole long sentence.
    """
    from piper_tts import SynthesisConfig
    settings = SynthesisConfig(length_scale=1/C.VOICE_SPEED)
    for part in clauses(text):
-      for chunk in engine.synthesize(part, settings):
-         yield chunk.audio_float_array
+      chunks = [chunk.audio_float_array
+                for chunk in engine.synthesize(part, settings)]
+      if chunks:
+         yield part, np.concatenate(chunks)
 
 
 def clauses(text: str) -> list:

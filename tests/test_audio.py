@@ -48,7 +48,8 @@ def main() -> int:
    begun = time.monotonic()
    engine = voice.load_voice(C.DEFAULT_VOICE, print)
    print(f"loaded in {time.monotonic() - begun:.1f}s")
-   audio = np.concatenate(list(voice.speech(engine, TEXT)))
+   audio = np.concatenate(
+      [audio for _, audio in voice.speech(engine, TEXT)])
    check(f"{C.DEFAULT_VOICE} is clean", clean(audio), sound(audio))
    check("a broken signal would be caught",
          not clean(np.clip(audio*32768, -1, 1)))
@@ -56,7 +57,7 @@ def main() -> int:
    begun = time.monotonic()
    ends = None                  # when the audio made so far runs out
    gaps = 0.0
-   for audio in voice.speech(engine, LONG):
+   for _, audio in voice.speech(engine, LONG):
       now = time.monotonic()
       if ends is None:
          first = now - begun

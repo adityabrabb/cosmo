@@ -27,10 +27,14 @@ class BaseAgent:
 
    NAME = ""
    CONFIRM_RULE = C.CONFIRM_BY_POLLING
+   STREAMS = False              # whether replies arrive in parts
 
    def __init__(self, log, on_reply=print):
       self.log = log
       self.on_reply = on_reply     # for an answer before the last one
+      self.on_part = print         # for (part of a reply, is it the first)
+      self.delivered = False       # the last words went out in parts
+      self.quiet = False           # the user spoke over this reply
       self.progress = ""           # the agent's latest remark mid-job
       self.session_id = None
       self.chosen_model = C.MODEL  # empty means the agent's default
@@ -110,6 +114,7 @@ class BaseAgent:
       """Purpose: mark the agent busy for the length of one turn."""
       self.results = 0
       self.progress = ""
+      self.delivered = self.quiet = False
       self.blocked_first = False
       self.busy.set()
       try:

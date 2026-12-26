@@ -33,7 +33,7 @@ class Segmenter:
       self.active = []
       self.voiced = 0.0
       self.silence = 0.0
-      self.patience = 0.0        # extra wait for an unfinished sentence
+      self.patience = 0.0        # longer or shorter wait for the end
 
    def push(self, block: np.ndarray, echo: float = 0.0, loud=None,
             missed: int = 0):
@@ -78,7 +78,9 @@ class Segmenter:
 
       limit = C.NOISY_SPEECH_SECONDS if self.noisy else C.MAX_SPEECH_SECONDS
       too_long = len(self.active)*C.BLOCK_SECONDS >= limit
-      wait = C.END_SILENCE_SECONDS + self.patience
+      # ----- Never end before the look at the words in this pause
+      wait = max(C.END_SILENCE_SECONDS + self.patience,
+                 C.PEEK_SILENCE_SECONDS + C.BLOCK_SECONDS)
       if self.silence < wait and not too_long:
          return None
       audio = np.concatenate(self.active)
@@ -410,6 +412,18 @@ def is_unfinished(text: str) -> bool:
    words = plain(text).split()
    return bool(words) and (words[-1] in C.UNFINISHED_WORDS
                            or text.rstrip().endswith((",", "...", "-")))
+
+
+def is_finished(text: str) -> bool:
+   """Purpose: tell whether this sounds like a whole sentence."""
+   return (len(text.split()) >= C.FINISHED_WORDS
+           and text.rstrip().endswith((".", "?", "!"))
+           and not is_unfinished(text))
+
+
+def is_nod(text: str) -> bool:
+   """Purpose: tell whether the user only showed that they listen."""
+   return plain(text) in C.NODS
 
 
 def is_correction(text: str) -> bool:

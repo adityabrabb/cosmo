@@ -7,7 +7,11 @@ import threading
 import time
 
 import constants as C
-from agent_base import BaseAgent, end_tree, mcp_servers, program
+from agent_base import (BaseAgent, end_tree, is_ignore, mcp_servers,
+                        program)
+
+# ----- Where a reply can be cut: after a mark that a space follows
+CLAUSE_END = re.compile(r"[,;:.!?](?=\s)")
 
 
 class ClaudeAgent(BaseAgent):
@@ -15,6 +19,7 @@ class ClaudeAgent(BaseAgent):
 
    NAME = "claude"
    CONFIRM_RULE = C.CONFIRM_BY_VOICE
+   STREAMS = True
 
    def __init__(self, *args):
       super().__init__(*args)
@@ -24,6 +29,8 @@ class ClaudeAgent(BaseAgent):
       self.open = False            # whether a job can still be steered
       self.model_before = "sonnet"
       self.last_line = ""          # its last words that were no event
+      self.words = ""              # the text that is arriving
+      self.given = 0               # letters of it that were passed on
 
    @property
    def label(self) -> str:
@@ -51,7 +58,7 @@ class ClaudeAgent(BaseAgent):
       command = [*program("claude"), "-p",
                  "--input-format", "stream-json",
                  "--output-format", "stream-json", "--verbose",
-                 "--replay-user-messages",
+                 "--replay-user-messages", "--include-partial-messages",
                  "--model", self.chosen_model or "sonnet",
                  "--effort", C.EFFORT,
                  "--strict-mcp-config", "--mcp-config",
@@ -137,8 +144,13 @@ class ClaudeAgent(BaseAgent):
          except queue.Empty:
             self.interrupt()
             self.blocked = True
+            self.delivered = False
             return "That took too long, so I stopped."
+         if event["type"] == "stream_event":
+            self._stream(event["event"])
+            continue
          if event["type"] == "closed":
+            self.delivered = False
             why, self.last_line = self.last_line[:120], ""
             return ("Claude stopped unexpectedly. "
                     + (f"It said: {why}" if why
@@ -159,6 +171,7 @@ class ClaudeAgent(BaseAgent):
                self.log(f"result: {json.dumps(event)[:200]}")
                # ----- Unread messages would start a job nobody wants now
                self.blocked = self.blocked or self.unread > 0
+               self.delivered = False
                return "Okay, stopped."
             reply = event.get("result") or "Done."
             if event.get("is_error") and C.SIGNED_OUT in reply:
@@ -170,8 +183,34 @@ class ClaudeAgent(BaseAgent):
                   self.open = False
                   return reply
             # ----- Something said at the last moment gets its own answer
-            self.on_reply(reply)
+            if not self.delivered:
+               self.on_reply(reply)
       # end while waiting
+
+   def _stream(self, event: dict):
+      """Purpose: pass a reply on clause by clause while it is written."""
+      kind = event.get("type")
+      if kind == "message_start":
+         self.delivered = self.quiet = False
+      elif kind == "content_block_start":
+         self.words = ""
+         self.given = 0
+      elif kind == "content_block_delta":
+         self.words += event["delta"].get("text", "")
+         ends = [found.end() for found in CLAUSE_END.finditer(self.words)]
+         if ends and ends[-1] - self.given >= C.CLAUSE_LETTERS:
+            self._pass_on(ends[-1])
+      elif kind == "content_block_stop" and not is_ignore(self.words):
+         self._pass_on(len(self.words))
+
+   def _pass_on(self, end: int):
+      """Purpose: hand over the words up to here, unless nobody listens."""
+      part = self.words[self.given:end].strip()
+      if part:
+         if not self.quiet:
+            self.on_part(part, self.given == 0)
+         self.delivered = True
+         self.given = end
 
    def _note(self, event: dict):
       """Purpose: record token use, tool calls and tool results."""
