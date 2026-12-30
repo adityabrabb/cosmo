@@ -13,20 +13,19 @@ from pathlib import Path
 import constants as C
 
 BLOCKED = re.compile(r"session is currently \w+"
-                     r'|"state":\s*"(paused|terminated|editing)"', re.I)
-REVIEWING = re.compile(r'"(status|state)":\s*"reviewing"', re.I)
+                     r'|"(state|status)":\s*"(paused|terminated|editing|'
+                     r'reviewing)"', re.I)
 SHIM_TARGET = re.compile(r'"%(?:~dp0|dp0%)\\([^"%]+\.(?:exe|c?js|mjs))"')
 
 
 class BaseAgent:
    """Purpose: turn one spoken request into one reply.
 
-   A backend sets NAME and CONFIRM_RULE and provides start, stop,
-   interrupt and _turn.
+   A backend sets NAME and provides start, stop, interrupt and
+   _turn.
    """
 
    NAME = ""
-   CONFIRM_RULE = C.CONFIRM_BY_POLLING
    STREAMS = False              # whether replies arrive in parts
    SEES_WINDOWS = True          # whether to tell it what is open
 
@@ -39,9 +38,7 @@ class BaseAgent:
       self.progress = ""           # the agent's latest remark mid-job
       self.session_id = None
       self.chosen_model = C.MODEL  # empty means the agent's default
-      self.blocked = False         # DeskDive is paused or stopped
-      self.blocked_first = False   # ...and was so before this turn acted
-      self.reviewing = False       # DeskDive is showing a Confirm prompt
+      self.blocked = False         # DeskDive is stopped or waits for keys
       self.results = 0
       self.calls = 0               # tools used in this turn
       self.context = 0             # tokens the conversation now holds
@@ -77,7 +74,7 @@ class BaseAgent:
 
    def refresh(self):
       """Purpose: tidy up while idle, so the next request is quick."""
-      if self.context > C.MAX_CONTEXT_TOKENS and not self.reviewing:
+      if self.context > C.MAX_CONTEXT_TOKENS:
          self.forget()
 
    def forget(self):
@@ -107,16 +104,9 @@ class BaseAgent:
       What is known about the moment is sent along, but not remembered.
       """
       self.refresh()
-      was_reviewing, self.reviewing = self.reviewing, False
       message = self.notes + about + text
       self.notes = ""
       reply = self._run(message)
-      # ----- A click elsewhere during a Confirm prompt pauses DeskDive.
-      # ----- The user has now spoken again, so carry on without making
-      # ----- them repeat it.
-      if was_reviewing and self.blocked_first:
-         self.refresh()
-         reply = self._run(text)
       if not is_ignore(reply):
          self.recent.append((text, reply))
       return reply
@@ -126,7 +116,6 @@ class BaseAgent:
       self.results = self.calls = 0
       self.progress = ""
       self.delivered = self.quiet = False
-      self.blocked_first = False
       self.busy.set()
       try:
          return self._turn(text)
@@ -144,14 +133,14 @@ class BaseAgent:
       self.log(f"  {name} {json.dumps(shown)[:160]}")
 
    def note_result(self, content):
-      """Purpose: notice when DeskDive is paused or wants approval."""
+      """Purpose: notice when DeskDive is paused or waits for keys.
+      It is started anew after this request, which drops its question.
+      """
       text = json.dumps(content).replace('\\"', '"')
       self.results += 1
-      self.reviewing = bool(REVIEWING.search(text))
       found = BLOCKED.search(text)
       if found:
          self.blocked = True
-         self.blocked_first = self.results == 1
          self.log(f"  DeskDive blocked: {found.group(0)}")
 
 

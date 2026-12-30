@@ -23,7 +23,6 @@ class LocalAgent(BaseAgent):
    """Purpose: hold one conversation with a local model."""
 
    NAME = "local"
-   CONFIRM_RULE = ""
    SEES_WINDOWS = False         # more to read makes a small model worse
 
    def __init__(self, *args):
@@ -47,7 +46,7 @@ class LocalAgent(BaseAgent):
       quick_tools.TOOLS.update(quick_tools.APP_TOOLS)
       # ----- It cannot click a message box, so it cannot send
       for tool in ("send_message", "write_draft", "read_window", "click",
-                   "point_at", "type_into"):
+                   "press_key", "point_at", "type_into"):
          quick_tools.TOOLS.pop(tool)
       # ----- "Run on Claude" needs no tool, and fewer tools suit it better
       quick_tools.TOOLS.pop("change_agent")

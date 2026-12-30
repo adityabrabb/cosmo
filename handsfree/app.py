@@ -733,8 +733,6 @@ class App:
          state = ("hearing", "Go on, I'm listening")
       elif self.switching:
          state = ("thinking", "Switching to another AI")
-      elif self.agent.reviewing:
-         state = ("confirm", "Press Ctrl+Enter to allow it")
       elif busy:
          state = ("thinking", self.agent.progress or self.current)
       elif self.speaking:

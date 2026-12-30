@@ -99,7 +99,7 @@ class CodexAgent(CommandAgent):
 
    def command(self, text: str) -> tuple:
       """Purpose: build a Codex run without shell access."""
-      settings = {"developer_instructions": C.RULES + self.CONFIRM_RULE,
+      settings = {"developer_instructions": C.RULES,
                   "model_reasoning_effort": C.EFFORT}
       # ----- Written as settings, so versions without one ignore it
       settings.update({f"features.{name}": False for name in CODEX_OFF})
@@ -169,7 +169,7 @@ class OpenCodeAgent(CommandAgent):
                         "timeout": (C.APPROVAL_SECONDS + 30)*1000}
                  for name, command in servers.items()},
          "agent": {"handsfree": {
-            "mode": "primary", "prompt": C.RULES + self.CONFIRM_RULE,
+            "mode": "primary", "prompt": C.RULES,
             "permission": {"*": "deny", "websearch": "allow",
                            **{f"{name}_*": "allow" for name in servers}},
          }}}
@@ -225,7 +225,7 @@ class CustomAgent(CommandAgent):
 
    def command(self, text: str) -> tuple:
       """Purpose: fill the prompt into the user's own command."""
-      prompt = (C.RULES + self.CONFIRM_RULE + "\n\n"
+      prompt = (C.RULES + "\n\n"
                 + (self.history() or "New speech: ") + text)
       name, *rest = C.CUSTOM_COMMAND
       arguments = [*program(name),

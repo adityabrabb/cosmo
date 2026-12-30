@@ -134,7 +134,7 @@ class Pill:
       age = time.monotonic() - self.since
       if self.state == "hearing":
          return f"hearing_{min(3, int(self.level*4))}"
-      if self.state in ("approve", "confirm", "error"):
+      if self.state in ("approve", "error"):
          return "approve_blink" if age % 3 > 2.85 else "approve"
       if self.state in C.BUDDY_BEATS:
          return f"{self.state}_{int(age/C.BUDDY_BEATS[self.state]) % 2}"

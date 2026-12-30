@@ -18,7 +18,6 @@ class ClaudeAgent(BaseAgent):
    """Purpose: hold one Claude Code session open for the whole run."""
 
    NAME = "claude"
-   CONFIRM_RULE = C.CONFIRM_BY_VOICE
    STREAMS = True
 
    def __init__(self, *args):
@@ -66,7 +65,7 @@ class ClaudeAgent(BaseAgent):
                  "--tools", "WebSearch", "--allowedTools",
                  ",".join(allowed),
                  "--setting-sources", "", "--disable-slash-commands",
-                 "--system-prompt", C.RULES + self.CONFIRM_RULE]
+                 "--system-prompt", C.RULES]
       if self.session_id:
          command += ["--resume", self.session_id]
       self.events = queue.Queue()
@@ -100,7 +99,7 @@ class ClaudeAgent(BaseAgent):
       Called while idle, so the next request does not wait for it. A new
       DeskDive does nothing until the user's next spoken request.
       """
-      full = self.context > C.MAX_CONTEXT_TOKENS and not self.reviewing
+      full = self.context > C.MAX_CONTEXT_TOKENS
       if not (self.blocked or full or self.process.poll() is not None):
          return
       self.stop()

@@ -391,6 +391,10 @@ APP_TOOLS = {
                    "text box that was clicked, without sending it or "
                    "pressing Enter.", {
                       "text": words("The whole text")}, ACTS),
+   "press_key": (pc_send.press_key, "Press Enter, Backspace or Delete in "
+                 "the front window. times is not for Enter." + ASKS, {
+                    "key": choice(*pc_send.KEYS), "times": number(1, 50)},
+                 COMMITS),
    "read_window": (pc_ui.read_window, "List the names of buttons, links, "
                    "boxes and text in the front window. Much faster than a "
                    "screenshot.", {

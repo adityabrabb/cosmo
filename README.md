@@ -75,9 +75,9 @@ Just talk. These are worth knowing:
 
 ![Cosmo's dragon in the corner of the screen, in each state](docs/bloo.png)
 
-If he shows **Your turn**, press Ctrl+Enter to allow that one key press or
-click. If you use the mouse or keyboard while he is clicking, he pauses; say
-your next request to carry on.
+He asks aloud before anything risky, and a spoken yes is enough. If you use
+the mouse or keyboard while he is clicking, he pauses; say your next request
+to carry on.
 
 ## Choose his AI
 

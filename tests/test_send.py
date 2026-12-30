@@ -118,6 +118,48 @@ def suggestion_or_draft():
    approval.clear()
 
 
+def single_keys():
+   """Purpose: Enter sends a known draft; anything else needs a yes."""
+   real = (pc_send.type_text, pc_send.tap, pc_send.written,
+           pc_send.program_in_front, pc_send.last_draft)
+   text = "It works well. Make it the main version."
+   for name, key, program, shown, yes, pressed, questions in (
+         ("Enter on a dictated draft", "enter", "chat.exe", text, False,
+          [pc_send.KEY_ENTER], 0),
+         ("Enter elsewhere, and a yes", "enter", "game.exe", "", True,
+          [pc_send.KEY_ENTER], 1),
+         ("Enter elsewhere, and a no", "enter", "game.exe", "", False, [], 1),
+         ("Delete, and a no", "delete", "chat.exe", text, False, [], 1),
+         ("Enter on a command line", "enter", "cmd.exe", None, True, [], 0),
+         ("Delete in Explorer", "delete", "explorer.exe", "", True, [], 0)):
+      sent, asked, over = [], [], threading.Event()
+
+      def written(program: str) -> str:
+         if shown is None:
+            raise ValueError("no message box")
+         return shown
+
+      pc_send.tap, pc_send.written = sent.append, written
+      pc_send.type_text = lambda text: None
+      pc_send.program_in_front = lambda: program
+      pc_send.last_draft = text
+      approval.clear()
+      approval.note_heard("Type, it works well.")
+      approval.note_heard("Make it the main version.")
+      answering(yes, asked, over)
+      try:
+         pc_send.press_key(key)
+      except (PermissionError, ValueError):
+         pass
+      over.set()
+      time.sleep(0.1)
+      check(name, sent == pressed and len(asked) == questions,
+            f"{sent} {asked}")
+   (pc_send.type_text, pc_send.tap, pc_send.written,
+    pc_send.program_in_front, pc_send.last_draft) = real
+   approval.clear()
+
+
 def answering(yes: bool, asked: list, over: threading.Event):
    """Purpose: play the voice app: answer the next spoken question."""
    def wait():
@@ -228,6 +270,7 @@ def main() -> int:
    what_was_said()
    which_box()
    suggestion_or_draft()
+   single_keys()
    if "--windows" in sys.argv:
       with tempfile.TemporaryDirectory() as folder:
          in_windows(Path(folder))

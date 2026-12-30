@@ -17,6 +17,8 @@ from screen_text import DOCUMENT, EDIT, Box, program_in_front
 KEY_ENTER = 0x0D
 KEY_BACKSPACE = 0x08
 KEY_CONTROL, KEY_A = 0x11, 0x41
+KEYS = {"enter": KEY_ENTER, "backspace": KEY_BACKSPACE,
+        "delete": 0x2E}
 KEY_UP, UNICODE = 2, 4
 KEYBOARD = 1
 # ----- Claude Code's message box: a "❯" line right between two borders.
@@ -130,6 +132,36 @@ def send_message(text: str, to: str) -> str:
       raise RuntimeError("the window changed, so the message was not sent")
    tap(KEY_ENTER)
    return f"Pressed Enter on the message to {to}, in {title}"
+
+
+def press_key(key: str, times: int = 1) -> str:
+   """Purpose: press a key that may send or delete something, after a yes.
+   Enter on a draft that write_draft typed is the same as sending it. In a
+   terminal it only works in an agent's message box, as everywhere here.
+   """
+   if key not in KEYS:
+      raise ValueError(f"choose one of: {', '.join(KEYS)}")
+   window = user32.GetForegroundWindow()
+   title = window_title(window)
+   program = program_in_front()
+   if program in C.NO_MESSAGES:
+      raise ValueError("not in this window; use the tools for files, apps "
+                       "and settings")
+   try:
+      text = written(program)
+   except ValueError:
+      if program in C.TERMINALS:
+         raise
+      text = ""              # no box is selected, such as in a game
+   if key == "enter" and last_draft.strip() and same(text, last_draft):
+      return send_message(text, "this chat")
+   approval.require_yes(f"Press {key} in {title[:40]}?")
+   if user32.GetForegroundWindow() != window:
+      raise RuntimeError("the window changed, so nothing was pressed")
+   times = 1 if key == "enter" else max(1, min(int(times), 50))
+   for _ in range(times):
+      tap(KEYS[key])
+   return f"Pressed {key} x{times} in {title}"
 
 
 def is_suggestion(before: str, letter: str) -> bool:

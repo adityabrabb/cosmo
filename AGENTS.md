@@ -53,9 +53,11 @@ Change a user's config only if they asked for it.
 Keep these safety properties:
 
 - No tool may run commands, start programs by path or delete for good.
-- Only two places press Enter: `pc_send.py` in a message box, for words the
-  user said (`was_said`) or after a yes, and `type_into` in a search box.
-  Never in a command line.
+- Only three places press Enter: `send_message` in a message box, for words
+  the user said (`was_said`) or after a yes; `press_key`, always after a yes;
+  and `type_into` in a search box. Never in a command line.
+- Never ask for a key press as approval. DeskDive's own question (Ctrl+Enter)
+  is dropped by restarting it; the pc tools ask for a spoken yes instead.
 - A tool that is hard to undo calls `require_yes` and belongs in `APP_TOOLS`.
   Its question must come from the real arguments, never from the agent.
 - Every tool ends with its hints (`LOOKS`, `ACTS`, `SETS`, `LOSES`, ...),
