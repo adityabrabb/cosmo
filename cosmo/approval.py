@@ -118,7 +118,9 @@ def require_yes(question: str):
          if answer.get("id") == number:
             if answer.get("yes") is True:
                return
-            raise PermissionError(f"{C.REFUSED}; do not try again")
+            # ----- Asked for once more, the same thing is a new request
+            raise PermissionError(f"{C.REFUSED}; do not try again unless "
+                                  "they ask for it again")
          time.sleep(0.1)
       # end while waiting
       raise PermissionError("the user did not answer, so nothing was done")

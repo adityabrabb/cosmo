@@ -18,6 +18,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import constants as C
 C.VOICE_VOLUME = 0.0         # speak silently, at normal speed
+# ----- The AI chosen by voice would win over the one to test
+C.AGENT_FILE = Path(tempfile.mkdtemp())/"agent.txt"
 if len(sys.argv) > 1:
    C.AGENT = sys.argv[1]
    C.MODEL = sys.argv[2] if len(sys.argv) > 2 else ""

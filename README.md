@@ -96,7 +96,7 @@ for the offline model, the new AI is told what you just talked about.
 | AI | `agent =` | Speed | Tested |
 | --- | --- | --- | --- |
 | Claude Code | `"claude"` | Fastest, because it stays open | By voice |
-| Codex | `"codex"` | Some seconds more per request | Partly: it ignored some vague requests |
+| Codex | `"codex"` | Some seconds more per request | By voice; right after a chat it may answer a nearby video |
 | OpenCode | `"opencode"` | Some seconds more per request | Questions and tools, with a local model |
 | Offline | `"local"` | About 2 seconds on a 4 GB graphics card | By voice, with the internet blocked |
 | Anything else | `"custom"` | Depends on the agent | Passing prompts and replies |
