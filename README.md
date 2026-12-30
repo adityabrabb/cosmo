@@ -27,6 +27,8 @@ already use. No wake word, no key to hold, no chat window.
 
 ## Install
 
+**Windows only for now. Linux and Mac are coming soon.**
+
 You need Windows 10 or 11, 64-bit Python 3.11 or newer, and one AI agent that
 is already signed in, or [Ollama](https://ollama.com) for offline use.
 Get Python from [python.org](https://www.python.org/downloads/windows/) and
