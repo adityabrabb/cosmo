@@ -47,6 +47,13 @@ def title_of(window) -> str:
    return text.value
 
 
+def class_of(window) -> str:
+   """Purpose: return the kind of a window, by Windows' name for it."""
+   kind = ctypes.create_unicode_buffer(64)
+   user32.GetClassNameW(wintypes.HWND(window), kind, 64)
+   return kind.value
+
+
 def windows() -> dict:
    """Purpose: map handle to title for every real open window."""
    found = {}
@@ -230,10 +237,14 @@ def switch_window(name: str) -> str:
 def close_window(name: str) -> str:
    """Purpose: ask one window to close, as its X button does."""
    window, title = one_window(name)
-   user32.PostMessageW(window, WM_CLOSE, 0, 0)
-   gone = wait_until(lambda: window not in windows(), C.CLOSE_SECONDS)
-   return (f"Closed {title}" if gone
+   return (f"Closed {title}" if shut(window)
            else f"{title} is still open; it may be asking to save")
+
+
+def shut(window) -> bool:
+   """Purpose: ask a window to close and report whether it did."""
+   user32.PostMessageW(window, WM_CLOSE, 0, 0)
+   return bool(wait_until(lambda: window not in windows(), C.CLOSE_SECONDS))
 
 
 def arrange_window(name: str, how: str) -> str:

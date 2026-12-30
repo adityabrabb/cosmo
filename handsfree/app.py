@@ -20,6 +20,7 @@ from agent_base import deskdive_running, is_ignore, online
 from agent_claude import model_name
 from agents import (choices, choose_agent, installed, make_agent,
                     obstacle, save_agent)
+from desk import Desk
 from echo import EchoGate
 from pill import Pill
 from speech import (Microphone, Segmenter, Transcriber, after_name,
@@ -70,6 +71,8 @@ class App:
       self.next_model = ""      # and its model, for Claude only
       self.switching = False
       self.speaker = None
+      self.desk = Desk()
+      self.half = ("", 0.0)     # an unclear first half, and when it was said
       self.pill = Pill(self.toggle_mute, self.close, self.agent_menu)
 
    def log(self, text: str):
@@ -170,6 +173,7 @@ class App:
          raise RuntimeError("Close the other DeskDive window, then reopen")
       self.agent = choose_agent(self.log, self._speak, self._speak_part)
       self.agent.start()
+      self.desk.start()
       self.speaker = Speaker(self.log)
       lean.calm_gpu()
       # ----- While he waits for his name, not even a fragment is written down
@@ -189,7 +193,7 @@ class App:
       gate = EchoGate()
       noise = False
       held = wary = False       # paused now; paused for nothing before
-      guess = ()                # (speech so far, hint, its words)
+      guess = ()                # (speech so far, hint, words, unsure ones)
       while not self.closing.is_set():
          try:
             block, without_us = self.microphone.blocks.get(timeout=0.5)
@@ -237,10 +241,12 @@ class App:
          early = segmenter.peek()
          if early is not None:
             guess = (segmenter.voiced, hint,
-                     transcriber.text(early, hint, self.talking))
+                     *self._words(transcriber, early, hint))
+            whole = is_finished(guess[2]) or self.desk.command(
+               after_name(guess[2]) or guess[2])
             segmenter.patience = (
-               C.UNFINISHED_SECONDS*is_unfinished(guess[2])
-               - C.FINISHED_SECONDS*is_finished(guess[2]))
+               C.UNFINISHED_SECONDS*is_unfinished(guess[2] or guess[3])
+               - C.FINISHED_SECONDS*bool(whole))
             if (not self.standby and segmenter.voiced <= C.PEEK_VOICED_SECONDS
                   and self._urgent(guess[2])):
                segmenter.reset()
@@ -249,9 +255,10 @@ class App:
          if audio is not None:
             # ----- Nothing was said since the pause began: it is known
             if guess[:2] == (segmenter.last_voiced, hint):
-               self._heard(guess[2])
+               self._heard(self._joined(*guess[2:]))
             else:
-               self._heard(transcriber.text(audio, hint, self.talking))
+               self._heard(self._joined(
+                  *self._words(transcriber, audio, hint)))
             guess = ()
          if not segmenter.active:
             self.speaker.resume()
@@ -260,6 +267,41 @@ class App:
             wary = (wary or held) and self.speaking
             held = False
       # end while open
+
+   def _words(self, transcriber, audio, hint) -> tuple:
+      """Purpose: return (the words in this audio, those that were unclear).
+      "Open" with an unknown name is heard once more, with names like it.
+      """
+      talking = self.talking
+      words = transcriber.text(audio, hint, talking)
+      unsure = transcriber.unsure if talking else ""
+      name = after_name(words)
+      near = [] if hint else self.desk.near(name or words)
+      if near:
+         again = transcriber.text(audio, ", ".join([C.NAME, *near]), talking)
+         called = after_name(again)
+         # ----- Only a real name makes the second hearing the better one
+         if ((called is None) == (name is None)
+               and self.desk.command(called or again)):
+            self.log(f"  heard again: {words!r}")
+            words = again
+      return words, unsure
+
+   def _joined(self, words: str, unsure: str) -> str:
+      """Purpose: put an unclear first half before the rest of a sentence.
+      "Close the..." alone is too doubtful to act on, but not to keep.
+      """
+      now = time.monotonic()
+      if not words:
+         if is_unfinished(unsure):
+            self.half = (unsure, now)
+         return ""
+      (half, said), self.half = self.half, ("", 0.0)
+      if (not half or now - said > C.HALF_SECONDS
+            or self._is_key_phrase(words) or after_name(words) is not None):
+         return words
+      self.log(f"  first half: {half!r}")
+      return f"{half.rstrip(' .,-')} {words}"
 
    def _find_microphone(self):
       """Purpose: after an unplugged microphone, use the one there is."""
@@ -454,9 +496,11 @@ class App:
          self.expected = self.in_chat or self.called
          if self.expected:
             self.speaker.prepare()
+         if C.CHATTING in text and self._at_once(C.MARKS.sub("", text)):
+            continue
          model = self.agent.chosen_model
          try:
-            reply = self.agent.ask(text)
+            reply = self.agent.ask(text, self._about())
          except Exception:
             # ----- One failure must not end all answers
             self.log(traceback.format_exc())
@@ -482,6 +526,37 @@ class App:
          except Exception:
             self.log(traceback.format_exc())
       # end while open
+
+   def _at_once(self, text: str) -> bool:
+      """Purpose: do a plain command without the agent.
+      Returns False if the agent should look at it after all.
+      """
+      command = self.desk.command(after_name(text) or text)
+      if not command:
+         return False
+      try:
+         reply = self.desk.run(*command)
+      except Exception as error:
+         self.log(f"  not at once: {error}")
+         return False
+      if not reply:
+         return False
+      self.took = time.monotonic() - self.begun
+      self.agent.did(text, reply)
+      self._speak(reply)
+      self.log(f"  at once: {' '.join(command).strip()}")
+      self.log(f"reply after {self.took:.1f}s: {reply!r}")
+      return True
+
+   def _about(self) -> str:
+      """Purpose: tell the agent what is open; it can do without."""
+      if not self.agent.SEES_WINDOWS:
+         return ""
+      try:
+         return self.desk.about()
+      except Exception as error:
+         self.log(f"cannot list the windows: {error}")
+         return ""
 
    def _switch(self):
       """Purpose: let another agent answer, or keep the present one."""

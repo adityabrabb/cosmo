@@ -24,6 +24,7 @@ class LocalAgent(BaseAgent):
 
    NAME = "local"
    CONFIRM_RULE = ""
+   SEES_WINDOWS = False         # more to read makes a small model worse
 
    def __init__(self, *args):
       super().__init__(*args)
@@ -78,6 +79,12 @@ class LocalAgent(BaseAgent):
             connection.sock.shutdown(socket.SHUT_RDWR)
          except OSError:
             pass
+
+   def did(self, text: str, reply: str):
+      """Purpose: let "undo that" refer to what the app did itself."""
+      self.recent.append((text, reply))
+      self.messages = [{"role": "user", "content": text},
+                       {"role": "assistant", "content": reply}]
 
    def refresh(self):
       """Purpose: nothing; every request starts with a short context."""

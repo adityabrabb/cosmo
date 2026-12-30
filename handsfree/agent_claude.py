@@ -37,15 +37,15 @@ class ClaudeAgent(BaseAgent):
       """Purpose: name the model in use, such as HAIKU."""
       return model_name(self.chosen_model).split()[0].upper()
 
-   def ask(self, text: str) -> str:
+   def ask(self, text: str, about: str = "") -> str:
       """Purpose: answer, with the last model if the new one is not paid."""
-      reply = super().ask(text)
+      reply = super().ask(text, about)
       if C.UNPAID not in reply or self.chosen_model == self.model_before:
          return reply
       denied = model_name(self.chosen_model)
       back = model_name(self.set_model(self.model_before))
       return (f"{denied} needs paid usage credits, so I'm back on {back}. "
-              + super().ask(text))
+              + super().ask(text, about))
 
    def start(self):
       """Purpose: launch Claude with only the tools it needs."""

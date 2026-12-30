@@ -28,6 +28,7 @@ class BaseAgent:
    NAME = ""
    CONFIRM_RULE = C.CONFIRM_BY_POLLING
    STREAMS = False              # whether replies arrive in parts
+   SEES_WINDOWS = True          # whether to tell it what is open
 
    def __init__(self, log, on_reply=print):
       self.log = log
@@ -94,11 +95,20 @@ class BaseAgent:
       return ("Earlier in this conversation:\n" + "\n".join(lines)
               + "\n\nNew speech: ")
 
-   def ask(self, text: str) -> str:
-      """Purpose: run one request to the end and return the reply."""
+   def did(self, text: str, reply: str):
+      """Purpose: remember a command that the app carried out itself.
+      The agent hears of it with the next request, for "undo that".
+      """
+      self.recent.append((text, reply))
+      self.notes += C.DID.format(text=text, reply=reply)
+
+   def ask(self, text: str, about: str = "") -> str:
+      """Purpose: run one request to the end and return the reply.
+      What is known about the moment is sent along, but not remembered.
+      """
       self.refresh()
       was_reviewing, self.reviewing = self.reviewing, False
-      message = self.notes + text
+      message = self.notes + about + text
       self.notes = ""
       reply = self._run(message)
       # ----- A click elsewhere during a Confirm prompt pauses DeskDive.

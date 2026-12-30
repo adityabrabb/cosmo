@@ -35,6 +35,8 @@ Change a user's config only if they asked for it.
   and typing by name, through `com.py`); `screen_text.py` reads the box in
   use. All use only the standard library. `connect.py` adds the server to
   other agents.
+- `desk.py` does plain commands without the agent, and tells it which
+  windows and tabs are open.
 - `mark.py` draws the ring around a button.
 - `settings.py` reads and checks `config.toml`; a new setting goes there, in
   `constants.py` and in `config.example.toml`.

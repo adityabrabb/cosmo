@@ -44,6 +44,9 @@ UNFINISHED_SECONDS = 1.0     # wait this much longer after "open it and..."
 UNFINISHED_WORDS = {"and", "or", "but", "because", "if", "to", "the", "a",
                     "an", "of", "with", "for", "from", "my", "your", "um",
                     "uh", "so", "like", "when", "i", "is", "was"}
+# ----- Said alone, these only begin a request
+LONE_VERBS = {"open", "close", "type", "click", "launch", "search"}
+HALF_SECONDS = 6             # an unclear first half waits this long for more
 FINISHED_SECONDS = 0.35      # and this much shorter after a whole sentence
 FINISHED_WORDS = 3           # fewer may be only its beginning
 QUIETER = 0.6                # words may trail off to this share of the limit
@@ -229,6 +232,54 @@ MARKS = re.compile(r"^(?:\((?:You were cut off|In conversation).*?\) )+")
 NAME_CONFIDENCE = -0.65      # a lone name: clear ones score above -0.5
 NAME_LIKENESS = 0.8          # accepts "Kosmo" and "Cosmos"
 
+# ----- Plain commands that the app does itself (desk.py), as plain() writes
+# ----- them. Each must be the whole sentence and easy to undo.
+POLITE = (r"(?:(?:and|please|now|just|ok|okay|can you|could you) )*")
+POLITE_END = r"(?: please| now| for me)*"
+_SOUND = r"(?:the |this |my )?(?:music|song|video|track)"
+_THIS = r"(?:this|the|the current) window|this(?: one)?"
+SIMPLE_COMMANDS = {
+   # ----- "Play music" may mean to find some, so that is for the agent
+   "play_pause": rf"(?:pause|resume|unpause)(?: {_SOUND})?"
+                 r"|play(?: (?:the|this) (?:music|song|video|track))?",
+   "mute": r"mute (?:the |my )?(?:sound|volume|pc|computer|music|video)",
+   "unmute": r"unmute(?: (?:the |my )?(?:sound|volume|pc|computer))?",
+   "next": rf"(?:next|skip) (?:song|track|{_SOUND})",
+   "previous": rf"(?:previous|last) (?:song|track)|go back a song",
+   "volume_up": r"(?:turn )?(?:the |my )?(?:volume|sound) up|louder"
+                r"|turn (?:it )?up(?: the (?:volume|sound))?|turn it up"
+                r"|(?:increase|raise) the volume|make it louder",
+   "volume_down": r"(?:turn )?(?:the |my )?(?:volume|sound) down|quieter"
+                  r"|turn (?:it )?down(?: the (?:volume|sound))?"
+                  r"|(?:decrease|lower) the volume|make it quieter",
+   "close": rf"close (?:{_THIS})",
+   "minimize": rf"minimi[sz]e (?:{_THIS})",
+   "maximize": rf"maximi[sz]e (?:{_THIS})",
+}
+WINDOW_COMMANDS = ("close", "minimize", "maximize")
+APP_MAKERS = ("google", "microsoft")     # left out when people name an app
+TERMINAL_WINDOW = "CASCADIA_HOSTING_WINDOW_CLASS"
+# ----- Closing one of these can end many tabs or a running program.
+# ----- Chrome's kind is shared by apps made with it, such as VS Code.
+TABBED_WINDOWS = {TERMINAL_WINDOW, "ConsoleWindowClass", "Chrome_WidgetWin_1",
+                  "MozillaWindowClass", "CabinetWClass", "Notepad"}
+# ----- What the agent is told that the app did
+DID = ("(Just before this I said {text!r}. You did it at once and said "
+       "{reply!r}.) ")
+# ----- ...and what is open, so that it knows which name was meant
+WINDOWS_NOTE = "(Open windows: {}) "
+MOST_SHOWN = 12
+MOST_TABS = 12
+TITLE_LETTERS = 60
+# ----- "Open dominance": listen again with names that are spelled like it.
+# ----- Measured on 40 app names: 25 right without them and 35 with them.
+# ----- Never for other speech: noise turns into words more often then.
+NAME_WORDS = 4
+NEAR_LIKENESS = 0.6
+MOST_HINTS = 12
+NO_NAMES = {"it", "this", "that", "them", "these", "those", "a", "an",
+            "another", "new", "one", "all", "every", "everything"}
+
 # ----- Said in a conversation when the answer takes long, as people do
 FILLERS = ("Let me see.", "One second.", "Let me think.", "Hold on.")
 FILLER_SECONDS = 2.2         # most answers have begun by then
@@ -318,6 +369,12 @@ RULES = (
    "sentence about what you are doing before the first step and at each "
    "new stage: these are spoken as progress updates. After doing anything, "
    f"finish with one sentence about the result, never {IGNORE_TOKEN}.\n"
+   "A note of the open windows and their tabs may come before the speech. "
+   "Use it to see which one the user means, even if a name was misheard, "
+   "and prefer something that is open to a website of a similar name. For a "
+   "tab, use switch_window with its window's title, then click with the "
+   "tab's name. Do not mention the note. Call list_windows only if things "
+   "have changed since.\n"
    "Use the fewest steps. First choice: the pc tools, which finish in one "
    "call. Any web page or search is one open_web call with the full "
    "address, including searches inside sites such as YouTube, Amazon or "

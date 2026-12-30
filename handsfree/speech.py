@@ -191,6 +191,7 @@ class Transcriber:
 
    def __init__(self, log=lambda text: None, news=lambda text: None):
       self.log = log
+      self.unsure = ""           # what the last audio may have said
       add_cuda_folders()
       from ctranslate2 import get_cuda_device_count
       from faster_whisper import WhisperModel
@@ -225,6 +226,7 @@ class Transcriber:
          samples, language=C.LANGUAGE, beam_size=1, vad_filter=True,
          condition_on_previous_text=False, hotwords=hint)
       kept = []
+      self.unsure = ""
       called = False
       for part in parts:
          words = part.text.strip()
@@ -250,6 +252,8 @@ class Transcriber:
             self.log(f"not clear speech: {words!r} (doubt "
                      f"{part.no_speech_prob:.2f}, "
                      f"confidence {part.avg_logprob:.2f})")
+            if plain(words) not in C.INVENTED:
+               self.unsure = f"{self.unsure} {words}".strip()
          else:
             kept.append(words)
       return " ".join(kept)
@@ -416,6 +420,7 @@ def is_unfinished(text: str) -> bool:
    """Purpose: tell whether a sentence stops where more must follow."""
    words = plain(text).split()
    return bool(words) and (words[-1] in C.UNFINISHED_WORDS
+                           or len(words) == 1 and words[0] in C.LONE_VERBS
                            or text.rstrip().endswith((",", "...", "-")))
 
 

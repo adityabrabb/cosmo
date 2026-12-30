@@ -156,6 +156,8 @@ undo it, remove `pc` there.
 **An open microphone controls your PC while this runs.** Mute or close it
 when you are not using it.
 
+- With each request, the titles of your open windows and terminal tabs go to
+  your agent's provider too, but not to the offline model.
 - Your words, and screenshots when it has to look, go to your agent's
   provider. That includes room talk it then ignores. Audio is not sent, and
   the offline agent sends nothing.

@@ -15,9 +15,9 @@ import com
 import constants as C
 from pc_send import same, type_text, window_title
 from pc_system import tap, user32
-from screen_text import (CLASS_NAME, CONTROL, DOCUMENT, EDIT, IS_BOOL, LABEL,
-                         PASSWORD, TEXT, VALUE, Box, Variant, look_up,
-                         program_in_front)
+from screen_text import (CLASS_NAME, CONTROL, DOCUMENT, EDIT, IS_BOOL,
+                         IS_NUMBER, LABEL, PASSWORD, TEXT, VALUE, Box,
+                         Variant, look_up, program_in_front)
 
 # ----- Properties of a control, by Windows' numbers
 ENABLED, HANDLE, OFFSCREEN = 30010, 30020, 30022
@@ -29,11 +29,11 @@ NEEDED = (LABEL, CONTROL, CLASS_NAME, PASSWORD, ENABLED, HANDLE, CAN_OPEN,
 # ----- Patterns: what can be done to a control
 PRESS, OPEN, PICK, TICK, DEFAULT = 10000, 10005, 10010, 10015, 10018
 SCROLL = 10017
-BUTTON, CHECKBOX, COMBO = 50000, 50002, 50003
+BUTTON, CHECKBOX, COMBO, TAB = 50000, 50002, 50003, 50019
 KINDS = {BUTTON: "button", CHECKBOX: "checkbox", COMBO: "dropdown",
          EDIT: "text box", DOCUMENT: "document", 50005: "link",
          50007: "item", 50011: "menu item", 50013: "option",
-         50019: "tab", TEXT: "text", 50024: "item", 50029: "item",
+         TAB: "tab", TEXT: "text", 50024: "item", 50029: "item",
          50031: "button", 50015: "slider", 50016: "number box",
          50006: "image", 50035: "column"}
 COMMANDS = {BUTTON, CHECKBOX, 50011, 50031}
@@ -215,6 +215,38 @@ def look(everything=False) -> Screen:
          return screen
       screen.close()
       time.sleep(0.15)
+
+
+def tab_names(window) -> list:
+   """Purpose: name the tabs of any window, also one that is not in front."""
+   com.start()
+   automation = None
+   root, rule, found = (ctypes.c_void_p() for _ in range(3))
+   names = []
+   try:
+      automation = com.create("e22ad333-b25f-460c-83d0-0581107395c9",
+                              "34723aff-0c9d-49d0-9896-7ab52df8cd8a")
+      for limit in (61, 63):           # to connect, and to answer
+         com.call(automation, limit, wintypes.DWORD(C.ANSWER_MS))
+      com.call(automation, 6, wintypes.HWND(window), com.pointer(root))
+      com.call(automation, 23, ctypes.c_int(CONTROL),
+               Variant(IS_NUMBER, value=TAB), com.pointer(rule))
+      com.call(root, 6, ctypes.c_int(DESCENDANTS), rule, com.pointer(found))
+      count = ctypes.c_int()
+      if found:
+         com.call(found, 3, com.pointer(count))
+      for i in range(min(count.value, C.MOST_TABS)):
+         element = ctypes.c_void_p()
+         com.call(found, 4, ctypes.c_int(i), com.pointer(element))
+         try:
+            names.append(look_up(element, LABEL) or "")
+         finally:
+            com.release(element)
+   except OSError:
+      pass                   # the window closed, or takes no part
+   finally:
+      com.release(found, rule, root, automation)
+   return [name for name in names if name]
 
 
 def limited(lines: list, most: int) -> str:
