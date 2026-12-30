@@ -1,4 +1,5 @@
 """Purpose: read config.toml and say plainly what is wrong with it."""
+import re
 import tomllib
 
 NUMBER = (int, float)
@@ -33,4 +34,8 @@ def load(path) -> tuple:
             or isinstance(value, bool) and kind is not bool):
          return {}, f"config.toml: {key} must be {WANTED[kind]}"
    # end for each setting
+   # ----- Speech is compared word by word in these letters, so he would
+   # ----- never hear any other name and could not be woken up
+   if not re.fullmatch("[A-Za-z]+", values.get("name", "Cosmo").strip()):
+      return {}, "config.toml: name must be one word in the letters a to z"
    return values, ""

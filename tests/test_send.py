@@ -11,14 +11,14 @@ import threading
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent/"handsfree"))
+sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import approval
 import constants as C
 import pc_send
 from quick_tools import focus, windows
 
 LINE = "─"*40
-CHAT = "Handsfree test chat"
+CHAT = "Cosmo test chat"
 # ----- A text box whose Enter key "sends" by adding a line to a file
 FORM = """
 Add-Type -AssemblyName System.Windows.Forms
@@ -30,6 +30,7 @@ $box.Add_KeyDown({ if ($_.KeyCode -eq 'Return') {
 $form.Controls.Add($box); [void]$form.ShowDialog()
 """
 failures = []
+sys.stdout.reconfigure(errors="replace")     # window titles hold any letter
 
 
 def check(name: str, passed: bool, detail=""):
@@ -216,8 +217,8 @@ def in_windows(folder: Path):
    pc_send.program_in_front = lambda: "chat.exe"
    first, sent = chat(CHAT, "Multiline=$true; Height=80")
    shop, bought = chat("Checkout - pay now", "")
-   secret, leaked = chat("Handsfree secret", "UseSystemPasswordChar=$true")
-   third, later = chat("Handsfree draft", "Multiline=$true; Height=80")
+   secret, leaked = chat("Cosmo secret", "UseSystemPasswordChar=$true")
+   third, later = chat("Cosmo draft", "Multiline=$true; Height=80")
    try:
       said = "Tell Rohan the match starts at six, नमस्ते!"
       text = "The match starts at six, नमस्ते!"
@@ -237,11 +238,11 @@ def in_windows(folder: Path):
       check("a checkout page always asks", not lines(bought)
             and len(asked) == 1, result)
       result, asked = attempt("open sesame", "open sesame", True,
-                              "Handsfree secret")
+                              "Cosmo secret")
       check("a password box is refused", not lines(leaked)
             and not asked and "not a message box" in result, result)
       # ----- Typing without sending
-      focus(next(w for w, t in windows().items() if t == "Handsfree draft"))
+      focus(next(w for w, t in windows().items() if t == "Cosmo draft"))
       time.sleep(0.3)
       pc_send.write_draft("I am late.")
       result = pc_send.write_draft("Start without me!")
@@ -249,10 +250,10 @@ def in_windows(folder: Path):
       shown = pc_send.written("chat.exe")
       check("a draft is typed and added to, not sent",
             shown == text and not lines(later), f"{result} {shown!r}")
-      result, asked = attempt(text, text, title="Handsfree draft")
+      result, asked = attempt(text, text, title="Cosmo draft")
       check("'send it' sends that draft without replacing it",
             lines(later) == [text] and not asked, f"{result} {asked}")
-      focus(next(w for w, t in windows().items() if t == "Handsfree secret"))
+      focus(next(w for w, t in windows().items() if t == "Cosmo secret"))
       time.sleep(0.3)
       try:
          result = pc_send.write_draft("open sesame")

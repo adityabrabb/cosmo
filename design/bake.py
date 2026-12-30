@@ -12,8 +12,8 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
-OUTPUT = HERE.parent/"handsfree"/"bloo.npz"
-ICON = HERE.parent/"handsfree"/"bloo.ico"
+OUTPUT = HERE.parent/"cosmo"/"bloo.npz"
+ICON = HERE.parent/"cosmo"/"bloo.ico"
 WHOLE = (51, 33, 377, 359)      # all of him: left, top, right, bottom
 FACE = (52, 92, 300, 340)       # small icons show no tail or spikes
 

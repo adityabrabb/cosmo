@@ -486,7 +486,11 @@ class App:
          if text is None or self.closing.is_set():
             return
          if self.next_agent:
-            self._switch()
+            try:
+               self._switch()
+            except Exception:
+               self.log(traceback.format_exc())
+               self.speaker.say("Something went wrong with that switch.")
          if not text:
             continue
          self.current = text

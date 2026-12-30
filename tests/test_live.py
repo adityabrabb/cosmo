@@ -193,7 +193,8 @@ def over_a_video(app: App, clips: dict, session: Session):
          time.sleep(C.BLOCK_SECONDS)
 
    session.is_quiet = False
-   room(12)
+   # ----- After a conversation he judges the room anew, over ROOM_SECONDS
+   room(C.ROOM_SECONDS + 4)
    start = log_size()
    app.speaker.say("I closed all five windows, and your sound is on.")
    room(9)
@@ -279,7 +280,7 @@ def main() -> int:
          play(clips["chrome"])
          text = wait_log(r"reply after .*\n", start)
          check("'Hey Cosmo, open Chrome' opens Chrome", bool(re.search(
-            "open_app.*chrome", text, re.I)), text[-160:])
+            "(open_app|at once: open).*chrome", text, re.I)), text[-160:])
          until(lambda: not app.speaking, 15)
          standing_by(app, clips, play)
          over_a_video(app, clips, session)

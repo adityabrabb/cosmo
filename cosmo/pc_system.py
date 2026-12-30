@@ -159,7 +159,8 @@ def power(action: str) -> str:
       ctypes.windll.powrprof.SetSuspendState(0, 0, 0)
       return "Slept"
    flag = "/r" if action == "restart" else "/s"
-   quiet("shutdown", flag, "/t", str(C.SHUTDOWN_SECONDS))
+   if quiet("shutdown", flag, "/t", str(C.SHUTDOWN_SECONDS)).returncode:
+      raise OSError(f"Windows refused to {action}")
    return (f"Happens in {C.SHUTDOWN_SECONDS} seconds. The user can say "
            "cancel the shutdown")
 

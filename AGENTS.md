@@ -18,7 +18,7 @@ with one-step PC tools.
    start it for them: it turns the microphone on.
 
 To give yourself the PC tools without the voice app, run
-`python handsfree/connect.py` with `claude`, `codex` or `vscode`. For any
+`python cosmo/connect.py` with `claude`, `codex` or `vscode`. For any
 other MCP client, use `json` and add the printed setting to its MCP config.
 Change a user's config only if they asked for it.
 
@@ -63,6 +63,6 @@ Keep these safety properties:
 - Every tool ends with its hints (`LOOKS`, `ACTS`, `SETS`, `LOSES`, ...),
   which other agents use to decide what to ask. If in doubt, choose `LOSES`.
 - Speech never passes through `cmd.exe` or a shell. See `program()`.
-- DeskDive's Confirm prompt stays with the user. Do not approve it in code.
+- Never approve DeskDive's Confirm prompt in code.
 - Only one DeskDive process can run at a time, so do not register it in
   other agents.

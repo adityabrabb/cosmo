@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path.insert(0, str(Path(__file__).parent.parent/"handsfree"))
+sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import constants as C
 import desk
 import quick_tools

@@ -25,7 +25,7 @@ CONTROL_DIR.mkdir(parents=True, exist_ok=True)
 
 # ----- The user's choices
 _user, SETTINGS_PROBLEM = settings.load(CONFIG_FILE)
-NAME = str(_user.get("name", "Cosmo")).strip() or "Cosmo"
+NAME = _user.get("name", "Cosmo").strip()
 AGENT = _user.get("agent", "auto").strip().lower()
 MODEL = _user.get("model", "")       # empty means the agent's default
 LOCAL_MODEL = _user.get("local_model", "")   # empty: the smallest one
@@ -164,9 +164,10 @@ NO_WORDS = ("no", "nope", "nah", "dont", "do not", "never", "wait", "leave")
 QUIT_PHRASE = re.compile(
    r"(?:ok(?:ay)? |hey |please |now |you can |can you |could you )*"
    r"(?:(?:close|quit|exit|stop|end|terminate|shut|turn|switch)"
-   r"(?: down| off)? (?:yourself|the assistant|this assistant|handsfree"
-   r"|hands free|the voice assistant)(?: down| off)?"
-   r"|(?:goodbye|bye|bye bye) (?:assistant|handsfree))"
+   r"(?: down| off)? (?:yourself|the assistant|this assistant"
+   r"|the voice assistant)(?: down| off)?"
+   # ----- Not "turn Cosmo...", which may go on with "down a bit"
+   rf"|(?:close|quit|exit|goodbye|bye|bye bye) (?:assistant|{NAME.lower()}))"
    r"(?: now| please| completely)*")
 
 UNPAID = "requires usage credits"     # how Claude refuses a paid model

@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent/"handsfree"))
+sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import constants as C
 import quick_tools
 from agent_base import is_ignore

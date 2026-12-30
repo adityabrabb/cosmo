@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent.parent/"handsfree"))
+sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import constants as C
 C.VOICE_VOLUME = 0.0         # speak silently, at normal speed
 if len(sys.argv) > 1:

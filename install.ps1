@@ -86,9 +86,9 @@ if (-not $NoShortcut) {
    $shell = New-Object -ComObject WScript.Shell
    $link = $shell.CreateShortcut("$desktop\Cosmo.lnk")
    $link.TargetPath = Join-Path (Split-Path $Python) $name
-   $link.Arguments = "`"$root\handsfree\app.py`""
+   $link.Arguments = "`"$root\cosmo\app.py`""
    $link.WorkingDirectory = $root
-   $link.IconLocation = "$root\handsfree\bloo.ico"
+   $link.IconLocation = "$root\cosmo\bloo.ico"
    $link.Save()
    Write-Host 'Created the desktop shortcut "Cosmo".'
 }

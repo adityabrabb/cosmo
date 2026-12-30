@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-SERVER = Path(__file__).parent.parent/"handsfree"/"quick_tools.py"
+SERVER = Path(__file__).parent.parent/"cosmo"/"quick_tools.py"
 REFUSED = [("open_web", {"url": "file:///C:/Windows/System32/calc.exe"}),
            ("open_web", {"url": "javascript:alert(1)"}),
            ("open_web", {"url": "--load-extension=x"}),
@@ -35,7 +35,7 @@ HINTS = {"readOnlyHint", "destructiveHint", "idempotentHint",
 LOOKS = {"find_files", "list_windows", "pc_status", "read_window",
          "point_at"}
 LOSES = {"close_window", "move_item", "recycle_item", "force_quit", "power",
-         "send_message", "click", "type_into"}
+         "send_message", "press_key", "click", "type_into"}
 SHOT_SECONDS = 5
 failures = 0
 

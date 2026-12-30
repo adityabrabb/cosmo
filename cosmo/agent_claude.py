@@ -90,9 +90,14 @@ class ClaudeAgent(BaseAgent):
       events.put({"type": "closed"})
 
    def _write(self, message: dict):
-      """Purpose: send one JSON message to Claude."""
-      self.process.stdin.write(json.dumps(message) + "\n")
-      self.process.stdin.flush()
+      """Purpose: send one JSON message to Claude.
+      If it has just ended, _read reports that to the waiting request.
+      """
+      try:
+         self.process.stdin.write(json.dumps(message) + "\n")
+         self.process.stdin.flush()
+      except OSError as error:
+         self.log(f"claude is gone: {error}")
 
    def refresh(self):
       """Purpose: replace a paused, closed or overfull session.

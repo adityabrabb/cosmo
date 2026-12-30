@@ -28,6 +28,10 @@ def in_home(path: str) -> Path:
    """Purpose: turn a path into a safe one inside the home folder."""
    home = Path.home()
    full = home/path
+   # ----- Even a look at \\server\\share would sign in there, so first
+   # ----- compare the path as text
+   if not Path(os.path.abspath(full)).is_relative_to(home):
+      raise ValueError(f"only the user's own folders are allowed: {path}")
    if not full.exists() and (home/"OneDrive"/path).exists():
       full = home/"OneDrive"/path
    full = full.resolve()

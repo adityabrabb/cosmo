@@ -5,16 +5,18 @@ Takes a second. It opens, changes and clicks nothing.
 """
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path.insert(0, str(Path(__file__).parent.parent/"handsfree"))
+sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import approval
 import constants as C
 import pc_files
 import pc_send
 import pc_ui
 import settings
+from speech import is_quit
 
 LINK, BUTTON = 50005, pc_ui.BUTTON
 failures = []
@@ -91,6 +93,10 @@ def files():
             refuses(pc_files.changeable, place))
    check("a normal place is fine",
          not refuses(pc_files.changeable, home/"Documents"/"notes.txt"))
+   begun = time.monotonic()
+   check("a network folder is refused without a look at it",
+         refuses(pc_files.in_home, r"\\192.0.2.1\share\a.pdf")
+         and time.monotonic() - begun < 0.5)
    check("no hidden streams",
          refuses(pc_files.in_home, "Downloads/a.pdf:Zone.Identifier"))
 
@@ -103,7 +109,8 @@ def configs():
          ('agent = "local"'.encode("utf-8-sig"), True),
          ('agent = "local"'.encode("utf-16"), True),
          (b"agent = local", False), (b'pause_seconds = "1"', False),
-         (b'voce = "amy"', False), (b"voice_speed = true", False)):
+         (b'voce = "amy"', False), (b'name = "Iron Man"', False),
+         (b"voice_speed = true", False)):
       path.write_bytes(content)
       values, problem = settings.load(path)
       check(f"{content!r}: {problem or 'fine'}",
@@ -118,6 +125,17 @@ def configs():
          not settings.load(path)[1])
 
 
+def goodbyes():
+   """Purpose: only a clear request closes the app."""
+   for text, quits in (
+         ("Close yourself.", True), (f"Goodbye, {C.NAME}.", True),
+         (f"Close {C.NAME}.", True), (f"Turn {C.NAME}", False),
+         (f"Stop, {C.NAME}.", False), ("Close Chrome.", False)):
+      check(f"{text!r} {'closes' if quits else 'does not close'} him",
+            is_quit(text) == quits)
+
+
+goodbyes()
 clicks()
 messages()
 files()

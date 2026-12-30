@@ -11,13 +11,13 @@ import threading
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent/"handsfree"))
+sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import approval
 import constants as C
 import pc_ui
 from quick_tools import focus, windows
 
-TITLE = "Handsfree test form"
+TITLE = "Cosmo test form"
 FORM = """
 Add-Type -AssemblyName System.Windows.Forms
 $form = New-Object Windows.Forms.Form -Property @{Text='%s'; Width=520

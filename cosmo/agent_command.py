@@ -168,13 +168,13 @@ class OpenCodeAgent(CommandAgent):
                         "enabled": True,
                         "timeout": (C.APPROVAL_SECONDS + 30)*1000}
                  for name, command in servers.items()},
-         "agent": {"handsfree": {
+         "agent": {"cosmo": {
             "mode": "primary", "prompt": C.RULES,
             "permission": {"*": "deny", "websearch": "allow",
                            **{f"{name}_*": "allow" for name in servers}},
          }}}
       arguments = [*program("opencode"), "run", "--standalone",
-                   "--format", "json", "--agent", "handsfree"]
+                   "--format", "json", "--agent", "cosmo"]
       if self.chosen_model:
          arguments += ["--model", self.chosen_model]
       if self.session_id:

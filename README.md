@@ -50,6 +50,11 @@ speech model (0.5 to 1.5 GB) and the voice (63 MB); his bubble shows how far
 it is. An NVIDIA GPU makes him faster, and adds 1.3 GB to the install. Without
 one he uses a smaller model on the processor.
 
+**Updating:** close Cosmo, then run `git pull` and `install.ps1` again. From
+version 1.0 this is needed, because the program folder is now called `cosmo`;
+if you added the `pc` tools to another agent, remove `pc` there and run
+`connect.py` again.
+
 ## Use
 
 Just talk. These are worth knowing:
@@ -141,13 +146,13 @@ Alan are British. Each is a 63 MB download the first time.
 
 ## Only want the tools?
 
-`handsfree/quick_tools.py` is an MCP server that needs only Python. It gives
+`cosmo/quick_tools.py` is an MCP server that needs only Python. It gives
 any agent 15 tools for web pages, apps, files, windows, volume, brightness,
 settings and PC status. Tools that need a spoken yes come only with Cosmo.
 
 ```powershell
-python handsfree/connect.py claude   # or codex, or vscode
-python handsfree/connect.py json     # prints the setting for any other client
+python cosmo/connect.py claude   # or codex, or vscode
+python cosmo/connect.py json     # prints the setting for any other client
 ```
 
 The first command adds a server called `pc` to that agent's own settings; to
@@ -176,12 +181,14 @@ when you are not using it.
   way screen readers do. Buttons such as Delete, Buy, Send, Install or Allow
   wait for your "yes", as does replacing text you wrote. This goes by the
   button's name, so a misleading or unusual name can slip through. He never
-  types passwords this way, into a command line or into the Run box, and
-  presses Enter only in search boxes and to send messages, as described below.
+  types passwords this way, into a command line or into the Run box. He
+  presses Enter by himself only in search boxes and to send messages, as
+  described below; any other Enter, Backspace or Delete waits for your "yes".
 - Closing a window needs no yes. Most programs ask about unsaved work
   themselves, but a browser closes all its tabs.
-- Everything else goes through [DeskDive](https://github.com/lymvista/DeskDive),
-  which asks you before every Enter, Backspace and Delete.
+- Everything else goes through [DeskDive](https://github.com/lymvista/DeskDive).
+  It holds back every Enter, Backspace and Delete, and Cosmo then drops that
+  step. He never asks you to press a key; a spoken yes is the only approval.
 - Messages: the app presses Enter by itself only if the text is in a message
   box and matches what the microphone just heard. It asks first if the words
   differ, if the window looks like a payment page, or if you tell another
@@ -193,6 +200,8 @@ when you are not using it.
 ## Good to know
 
 - Windows only.
+- He speaks English, and "stop", "yes", "no" and the other phrases above work
+  in English only, whatever `language` you set.
 - Clicking by name takes about a quarter of a second, plus the AI's thinking.
   Where buttons have no names, as in games and some drawing apps, he needs a
   screenshot for each action, which is slower.
