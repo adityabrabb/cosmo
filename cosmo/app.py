@@ -756,7 +756,8 @@ class App:
       elif self.switching:
          state = ("thinking", "Switching to another AI")
       elif busy:
-         state = ("thinking", self.agent.progress or self.current)
+         state = ("thinking", self.agent.progress
+                  or C.NOTES.sub("", self.current))
       elif self.speaking:
          state = ("speaking", self.last_reply)
       else:

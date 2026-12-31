@@ -162,6 +162,11 @@ def test_requests():
    check("a correction stays in the conversation",
          request.startswith(C.CHATTING) and request.count(C.CHATTING) == 1
          and request.endswith("No wait, tell me a story."), request)
+   shown = [C.NOTES.sub("", note + "Open it.") for note in (
+      "", C.CHATTING, C.CALLED, C.CUT_OFF_EARLY + C.CHATTING,
+      C.CUT_OFF.format(heard="and then") + C.CHATTING)]
+   check("the bubble shows only the user's words", set(shown) == {"Open it."}
+         and C.NOTES.sub("", request) == "No wait, tell me a story.", shown)
    app.noisy = True
    app.requests.put("Today I brought you a platform.")
    approval.note_heard = lambda text: None

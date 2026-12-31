@@ -240,6 +240,8 @@ CUT_OFF = '(You were cut off right after "...{heard}") '
 CUT_OFF_EARLY = "(You were cut off before the user heard any of your reply) "
 HEARD_WORDS = 8              # enough to find the place
 MARKS = re.compile(r"^(?:\((?:You were cut off|In conversation).*?\) )+")
+# ----- All such notes; they are for the agent, so his bubble leaves them out
+NOTES = re.compile(r"^(?:\(.*?\) )+")
 NAME_CONFIDENCE = -0.65      # a lone name: clear ones score above -0.5
 NAME_LIKENESS = 0.8          # accepts "Kosmo" and "Cosmos"
 
