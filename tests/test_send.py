@@ -4,7 +4,6 @@ Usage: python tests/test_send.py [--windows]
 With --windows it also types into its own test windows for about half a
 minute, so leave the mouse and keyboard alone. Nothing leaves the PC.
 """
-import subprocess
 import sys
 import tempfile
 import threading
@@ -14,21 +13,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import approval
 import constants as C
+import forms
+import here
 import pc_send
 from quick_tools import focus, windows
 
 LINE = "─"*40
 CHAT = "Cosmo test chat"
-# ----- A text box whose Enter key "sends" by adding a line to a file
-FORM = """
-Add-Type -AssemblyName System.Windows.Forms
-$form = New-Object Windows.Forms.Form -Property @{Text='%s'; Width=500}
-$box = New-Object Windows.Forms.TextBox -Property @{Dock='Top'; %s}
-$box.Add_KeyDown({ if ($_.KeyCode -eq 'Return') {
-   Add-Content -Encoding UTF8 -LiteralPath '%s' -Value $box.Text
-   $box.Text = ''; $_.SuppressKeyPress = $true } })
-$form.Controls.Add($box); [void]$form.ShowDialog()
-"""
+TERMINAL = min(C.TERMINALS)
+FILES = {"windows": "explorer.exe", "linux": "nautilus",
+         "mac": "com.apple.finder"}[here.SYSTEM]
 failures = []
 sys.stdout.reconfigure(errors="replace")     # window titles hold any letter
 
@@ -91,8 +85,8 @@ def suggestion_or_draft():
                             ("draft, and a yes", "restart it", True)):
       box = {"text": draft, "sent": []}
 
-      def press(key: int):
-         if key == pc_send.KEY_BACKSPACE:
+      def press(key: str):
+         if key == "backspace":
             box["text"] = box["text"][:-1]
          else:
             box["sent"].append(box["text"])
@@ -100,7 +94,7 @@ def suggestion_or_draft():
       pc_send.type_text = lambda text: box.update(text=box["text"] + text)
       pc_send.tap = press
       pc_send.written = lambda program: box["text"] or "restart it"
-      pc_send.program_in_front = lambda: "windowsterminal.exe"
+      pc_send.program_in_front = lambda: TERMINAL
       approval.clear()
       approval.note_heard("Type tldr and send it.")
       asked, over = [], threading.Event()
@@ -126,13 +120,13 @@ def single_keys():
    text = "It works well. Make it the main version."
    for name, key, program, shown, yes, pressed, questions in (
          ("Enter on a dictated draft", "enter", "chat.exe", text, False,
-          [pc_send.KEY_ENTER], 0),
+          ["enter"], 0),
          ("Enter elsewhere, and a yes", "enter", "game.exe", "", True,
-          [pc_send.KEY_ENTER], 1),
+          ["enter"], 1),
          ("Enter elsewhere, and a no", "enter", "game.exe", "", False, [], 1),
          ("Delete, and a no", "delete", "chat.exe", text, False, [], 1),
-         ("Enter on a command line", "enter", "cmd.exe", None, True, [], 0),
-         ("Delete in Explorer", "delete", "explorer.exe", "", True, [], 0)):
+         ("Enter on a command line", "enter", TERMINAL, None, True, [], 0),
+         ("Delete among files", "delete", FILES, "", True, [], 0)):
       sent, asked, over = [], [], threading.Event()
 
       def written(program: str) -> str:
@@ -179,7 +173,7 @@ def attempt(text: str, said: str, yes=False, title=CHAT) -> tuple:
    approval.clear()
    if said:
       approval.note_heard(said)
-   window = next(w for w, t in windows().items() if t == title)
+   window = find(title)
    focus(window)
    time.sleep(0.3)
    asked = []
@@ -194,17 +188,20 @@ def attempt(text: str, said: str, yes=False, title=CHAT) -> tuple:
    return result, asked
 
 
+def find(title: str):
+   """Purpose: return a window; a Mac adds its program to the title."""
+   return next((w for w, t in windows().items() if t.startswith(title)),
+               None)
+
+
 def in_windows(folder: Path):
    """Purpose: send for real, into windows made for this test."""
-   def chat(title: str, options: str):
+   def chat(title: str, kind: str):
       """Purpose: open a pretend chat; returns (process, its file)."""
       sent = folder/f"{title}.txt"
-      process = subprocess.Popen(
-         ["powershell", "-NoProfile", "-STA", "-Command",
-          FORM % (title, options, sent)],
-         creationflags=subprocess.CREATE_NO_WINDOW)
+      process = forms.chat(title, kind, sent)
       deadline = time.monotonic() + 15
-      while title not in windows().values() and time.monotonic() < deadline:
+      while not find(title) and time.monotonic() < deadline:
          time.sleep(0.1)
       return process, sent
 
@@ -215,10 +212,10 @@ def in_windows(folder: Path):
 
    # ----- PowerShell shows these windows, and it counts as a terminal
    pc_send.program_in_front = lambda: "chat.exe"
-   first, sent = chat(CHAT, "Multiline=$true; Height=80")
-   shop, bought = chat("Checkout - pay now", "")
-   secret, leaked = chat("Cosmo secret", "UseSystemPasswordChar=$true")
-   third, later = chat("Cosmo draft", "Multiline=$true; Height=80")
+   first, sent = chat(CHAT, "lines")
+   shop, bought = chat("Checkout - pay now", "line")
+   secret, leaked = chat("Cosmo secret", "secret")
+   third, later = chat("Cosmo draft", "lines")
    try:
       said = "Tell Rohan the match starts at six, नमस्ते!"
       text = "The match starts at six, नमस्ते!"
@@ -242,7 +239,7 @@ def in_windows(folder: Path):
       check("a password box is refused", not lines(leaked)
             and not asked and "not a message box" in result, result)
       # ----- Typing without sending
-      focus(next(w for w, t in windows().items() if t == "Cosmo draft"))
+      focus(find("Cosmo draft"))
       time.sleep(0.3)
       pc_send.write_draft("I am late.")
       result = pc_send.write_draft("Start without me!")
@@ -253,7 +250,7 @@ def in_windows(folder: Path):
       result, asked = attempt(text, text, title="Cosmo draft")
       check("'send it' sends that draft without replacing it",
             lines(later) == [text] and not asked, f"{result} {asked}")
-      focus(next(w for w, t in windows().items() if t == "Cosmo secret"))
+      focus(find("Cosmo secret"))
       time.sleep(0.3)
       try:
          result = pc_send.write_draft("open sesame")

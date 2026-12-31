@@ -1,20 +1,26 @@
 # Instructions for AI agents
 
-Cosmo is a Windows voice front end for AI agents, plus an MCP server
+Cosmo is a voice front end for AI agents on Windows, Linux and Mac, plus an MCP server
 with one-step PC tools.
 
 ## Setting it up for a user
 
-1. Check that this is Windows with 64-bit Python 3.11 or newer.
+1. Check that this is Windows, Linux, or a Mac with an Apple chip, with
+   64-bit Python 3.11 or newer.
 2. Tell the user what will be downloaded: Python packages, DeskDive (6 MB),
    on first start the speech model (0.5 to 1.5 GB) and the voice (63 MB),
-   and, with an NVIDIA GPU, about 1.3 GB of libraries. `-NoGpu` skips those.
-3. Run `powershell -ExecutionPolicy Bypass -File install.ps1`.
+   and, with an NVIDIA GPU, about 1.3 GB of libraries. `-NoGpu` (Linux:
+   `--no-gpu`) skips those.
+3. Run `powershell -ExecutionPolicy Bypass -File install.ps1`, or on Linux
+   and Mac `bash install.sh`. If it names missing system packages, ask the
+   user to install them.
 4. Ask which agent should answer. If it is not the first one found, copy
    `config.example.toml` to `config.toml` and set `agent`.
-5. Run `.venv\Scripts\python.exe tests\test_tools.py`. It opens and closes
-   Calculator.
-6. Tell the user to double-click **Cosmo** on the desktop. Do not
+5. Run `tests/test_tools.py` with the Python in `.venv`. It opens and
+   closes Calculator.
+6. Tell the user to double-click **Cosmo** on the desktop, or to start it
+   from their apps on Linux and Mac. On a Mac they must also turn it on
+   under Accessibility in Privacy & Security. Do not
    start it for them: it turns the microphone on.
 
 To give yourself the PC tools without the voice app, run
@@ -25,15 +31,19 @@ Change a user's config only if they asked for it.
 ## Working on the code
 
 - `app.py` connects the microphone, agent, voice and pill.
-- `pill.py` shows Bloo Dango through `layered.py`. His drawings are in
+- `on_windows/`, `on_linux/` and `on_mac/` hold the same modules with the
+  same functions; `here.py` lists them and picks the folder. A safety rule
+  never goes in there, only what a system needs to be told. `unix.py` is
+  what Linux and the Mac share.
+- `pill.py` shows Bloo Dango through `picture.py`. His drawings are in
   `design/bloo.html`; run `design/bake.py` after changing one.
 - `agent_base.py` holds what all agents share. `agent_claude.py` keeps one
   process open; `agent_command.py` runs one process per request;
   `agent_local.py` talks to Ollama and runs the tools itself.
 - `quick_tools.py` is the MCP server. Its tools are in `pc_files.py`,
   `pc_system.py`, `pc_send.py` (messages) and `pc_ui.py` (reading, clicking
-  and typing by name, through `com.py`); `screen_text.py` reads the box in
-  use. All use only the standard library. `connect.py` adds the server to
+  and typing by name, through `controls.py`, which also reads the box in
+  use). All use only the standard library, and PyObjC on a Mac. `connect.py` adds the server to
   other agents.
 - `desk.py` does plain commands without the agent, and tells it which
   windows and tabs are open.
@@ -47,6 +57,8 @@ Change a user's config only if they asked for it.
 - To add an agent, subclass `CommandAgent`, provide `command` and `read`,
   and add it to `AGENTS` and `PROGRAMS` in `agents.py` and to `AGENT_NAMES`
   in `constants.py`.
+- `tests/test_ui.py`, `test_send.py --windows` and `test_tools.py` check a
+  system against real windows. GitHub runs them on Linux and a Mac.
 - 3-space indent, lines under 80 characters, a purpose line on every
   function.
 

@@ -11,7 +11,9 @@ import urllib.request
 import numpy as np
 
 import constants as C
-from pc_system import volume_level
+import here
+
+volume_level = here.part("system").volume_level
 
 STEP = round(C.VOICE_RATE*0.05)        # play 50 ms at a time
 
@@ -39,7 +41,7 @@ class Speaker:
       self.sounded = 0.0           # when sound last went out
       self.gain = 1.0
       self.leaks = False           # loud enough for the mic to hear
-      self.clean = False           # but Windows removes it there
+      self.clean = False           # but the system removes it there
       self.voice = saved_voice()   # the voice wanted
       self.loaded = ""             # the voice in memory
       self.engine = None
@@ -182,14 +184,12 @@ class Speaker:
       # end for ever
 
    def _open(self):
-      """Purpose: open the speaker Windows uses now, if it is closed."""
-      import sounddevice
+      """Purpose: open the speaker in use now, if it is closed."""
       if self.output:
          return
       self.sounding.acquire()
       try:
-         self.output = sounddevice.OutputStream(
-            samplerate=C.VOICE_RATE, channels=1, dtype="float32")
+         self.output = here.part("sound").speaker()
       except Exception:
          self.sounding.release()
          raise

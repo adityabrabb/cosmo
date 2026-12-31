@@ -1,28 +1,14 @@
 """Purpose: find, open and organise the user's own files."""
-import ctypes
 import os
 import shutil
-import subprocess
 import time
-from ctypes import wintypes
 from pathlib import Path
 
 import constants as C
 from approval import require_yes
+from here import part
 
-FO_DELETE = 3
-# ----- Allow undo, no dialogs, but still warn if undo is impossible
-RECYCLE_FLAGS = 0x0040 | 0x0010 | 0x0004 | 0x0400 | 0x4000
-
-
-class FileOperation(ctypes.Structure):
-   """Purpose: match Windows' SHFILEOPSTRUCTW."""
-
-   _fields_ = [("window", wintypes.HWND), ("action", wintypes.UINT),
-               ("source", wintypes.LPCWSTR), ("target", wintypes.LPCWSTR),
-               ("flags", ctypes.c_ushort), ("aborted", wintypes.BOOL),
-               ("names", ctypes.c_void_p), ("title", wintypes.LPCWSTR)]
-
+system = part("system")
 
 def in_home(path: str) -> Path:
    """Purpose: turn a path into a safe one inside the home folder."""
@@ -38,9 +24,10 @@ def in_home(path: str) -> Path:
    if not full.is_relative_to(home):
       raise ValueError(f"only the user's own folders are allowed: {path}")
    parts = full.relative_to(home).parts
-   if any(":" in part for part in parts):
-      raise ValueError("a name cannot contain a colon")
-   if any(p.startswith(".") for p in parts) or "AppData" in parts[:1]:
+   if any(letter in name for name in parts for letter in C.NOT_IN_NAMES):
+      raise ValueError(f"a name cannot contain {C.NOT_IN_NAMES}")
+   if (any(p.startswith(".") for p in parts)
+         or C.PROGRAM_FOLDERS & set(parts[:1])):
       raise ValueError("hidden and program folders are off limits")
    return full
 
@@ -119,15 +106,12 @@ def find_files(words: str) -> str:
 
 
 def open_item(path: str) -> str:
-   """Purpose: open a folder in Explorer or a document in its app."""
+   """Purpose: open a folder or a document in its app."""
    full = existing(path)
-   if full.is_dir():
-      subprocess.Popen(["explorer.exe", str(full)])
-   elif full.suffix.lower() in C.OPENABLE:
-      os.startfile(full)
-   else:
+   if not full.is_dir() and full.suffix.lower() not in C.OPENABLE:
       raise ValueError(f"{full.suffix or 'such'} files could run code, so "
                        "the user must open this one")
+   system.open_path(full)
    return f"Opened {shown(full)}"
 
 
@@ -162,16 +146,13 @@ def move_item(path: str, to: str) -> str:
 
 
 def recycle_item(path: str) -> str:
-   """Purpose: put one item in the Recycle Bin after a yes."""
+   """Purpose: put one item in the bin after a yes."""
    full = own_item(path)
    count = ""
    if full.is_dir():
       number = sum(len(files) for _, _, files in os.walk(full))
       count = f" It holds {number} file{'' if number == 1 else 's'}."
-   require_yes(f"{count.strip()} Move the {shown(full)}, to the Recycle "
-               "Bin?".strip())
-   task = FileOperation(None, FO_DELETE, f"{full}\0", None, RECYCLE_FLAGS)
-   code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(task))
-   if code or task.aborted or full.exists():
-      raise OSError(f"Windows could not recycle it (code {code})")
-   return f"{full.name} is in the Recycle Bin and can be restored"
+   require_yes(f"{count.strip()} Move the {shown(full)}, to the "
+               f"{C.TRASH}?".strip())
+   system.trash(full)
+   return f"{full.name} is in the {C.TRASH} and can be restored"

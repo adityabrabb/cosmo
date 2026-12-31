@@ -4,6 +4,7 @@ Windows draws such a "layered" window straight from memory, so this needs
 no graphics package. Clicks on its clear parts go to whatever is behind.
 """
 import ctypes
+import tkinter as tk
 from ctypes import wintypes
 
 import numpy as np
@@ -12,11 +13,14 @@ user32 = ctypes.WinDLL("user32")
 gdi32 = ctypes.WinDLL("gdi32")
 EXTENDED_STYLE = -20
 LAYERED, NO_TASKBAR = 0x80000, 0x80
+CLICK_THROUGH, NO_FOCUS = 0x20, 0x08000000
+HIDE, SHOW_QUIETLY = 0, 8
 USE_ALPHA = 2
 WORD_BREAK, END_DOTS, NO_PREFIX = 0x10, 0x8000, 0x800
 RIGHT_LINE = 2 | 4 | 32       # one line, at the right, centred in height
 SMOOTH = 4
 PER_MONITOR = -4
+RIGHT_BUTTON = 3             # as tkinter counts them
 
 for function, result, inputs in (
       (user32.GetDC, wintypes.HDC, [wintypes.HWND]),
@@ -97,12 +101,51 @@ class Canvas:
          window, None, place, ctypes.byref(size), self.device,
          ctypes.byref(start), 0, blend, USE_ALPHA)
 
-
    def free(self):
       """Purpose: give the memory back; the picture is gone then."""
       self.pixels = None
       gdi32.DeleteDC(self.device)
       gdi32.DeleteObject(self.bitmap)
+
+
+class Glass:
+   """Purpose: a window on top of all others, as clear as its picture."""
+
+   unit = 1                  # pixels in one step of the mouse or a window
+
+   def __init__(self, title: str, parent=None, through=False):
+      """Purpose: make the window; clicks can go straight through it."""
+      self.top = tk.Toplevel(parent) if parent else tk.Tk()
+      self.root = parent or self.top
+      self.more = CLICK_THROUGH | NO_FOCUS if through else 0
+      self.top.title(title)
+      self.top.overrideredirect(True)
+      self.top.attributes("-topmost", True)
+      self.handle = 0
+
+   def screen(self) -> tuple:
+      """Purpose: return the right and bottom end of the main screen."""
+      return self.top.winfo_screenwidth(), self.top.winfo_screenheight()
+
+   def place(self, left: int, top: int, width: int, height: int):
+      """Purpose: set its place and size on the screen."""
+      self.top.geometry(f"{width}x{height}+{left}+{top}")
+      self.top.update_idletasks()
+      self.handle = int(self.top.wm_frame(), 16)
+      # ----- tkinter resets the see-through mode when it shows a window
+      make_layered(self.handle, self.more)
+
+   def show(self, canvas: Canvas, corner=None, strength=255):
+      """Purpose: make a canvas the look of this window."""
+      canvas.show(self.handle, corner, strength)
+
+   def reveal(self):
+      """Purpose: show it without taking the keyboard."""
+      user32.ShowWindow(wintypes.HWND(self.handle), SHOW_QUIETLY)
+
+   def hide(self):
+      """Purpose: take it off the screen."""
+      user32.ShowWindow(wintypes.HWND(self.handle), HIDE)
 
 
 def make_layered(window: int, more=0):
@@ -125,21 +168,3 @@ def sharp_scale() -> float:
    user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
    user32.SetThreadDpiAwarenessContext(PER_MONITOR)
    return user32.GetDpiForSystem()/96
-
-
-def resized(picture: np.ndarray, scale: float) -> np.ndarray:
-   """Purpose: shrink a picture smoothly, averaging what each pixel covers.
-   Returns blue, green, red, alpha with the colours scaled by alpha.
-   """
-   data = picture.astype(np.float32)
-   data[..., :3] *= data[..., 3:]/255
-   for axis in (0, 1):
-      old = data.shape[axis]
-      new = round(old*scale)
-      edges = np.linspace(0, old, new + 1)
-      cells = np.arange(old)
-      cover = np.clip(np.minimum(edges[1:, None], cells + 1)
-                      - np.maximum(edges[:-1, None], cells), 0, None)
-      cover /= cover.sum(axis=1, keepdims=True)
-      data = np.moveaxis(np.tensordot(cover, data, (1, axis)), 0, axis)
-   return np.round(data[..., [2, 1, 0, 3]]).astype(np.uint8)

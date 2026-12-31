@@ -13,7 +13,7 @@ import time
 
 import constants as C
 import quick_tools
-from agent_base import BaseAgent, end_tree, online
+from agent_base import HIDDEN, BaseAgent, end_tree, online
 
 NO_INPUT = "now"
 OFFLINE = "That needs the internet, and this PC is offline."
@@ -253,7 +253,7 @@ def start_ollama():
       raise RuntimeError("Install Ollama to work offline. See the README")
    server = subprocess.Popen(
       [path, "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-      stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+      stderr=subprocess.DEVNULL, **HIDDEN)
    deadline = time.monotonic() + 20
    while time.monotonic() < deadline:
       try:

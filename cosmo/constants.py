@@ -6,6 +6,30 @@ import re
 from pathlib import Path
 
 import settings
+from here import part
+
+# ----- What things are called here; on_.../names.py explains each
+_names = part("names")
+SYSTEM_NAME = _names.SYSTEM_NAME
+TRASH = _names.TRASH
+PROTECTED_PROGRAMS = _names.PROTECTED_PROGRAMS
+MAIN_FOLDERS = _names.MAIN_FOLDERS
+PROGRAM_FOLDERS = _names.PROGRAM_FOLDERS
+NOT_IN_NAMES = _names.NOT_IN_NAMES
+RUNNABLE = _names.RUNNABLE
+SELF_RUNNING_FOLDERS = _names.SELF_RUNNING_FOLDERS
+SETTINGS_PAGES = _names.SETTINGS_PAGES
+TERMINAL_WINDOW = _names.TERMINAL_WINDOW
+TABBED_WINDOWS = _names.TABBED_WINDOWS
+SLEEPY_WINDOWS = _names.SLEEPY_WINDOWS
+HIDDEN_WINDOWS = _names.HIDDEN_WINDOWS
+TERMINALS = _names.TERMINALS
+NO_MESSAGES = _names.NO_MESSAGES
+NEVER_CLICK = _names.NEVER_CLICK
+ASK_EVERY_CLICK = _names.ASK_EVERY_CLICK
+RISKY_FILE = _names.RISKY_FILE
+BROWSERS = _names.BROWSERS
+BUBBLE_FONTS = _names.BUBBLE_FONTS
 
 # ----- Locations. Everything the app makes stays in the project folder.
 APP_DIR = Path(__file__).resolve().parent
@@ -13,7 +37,7 @@ PROJECT_DIR = APP_DIR.parent
 RUNTIME_DIR = PROJECT_DIR / ".runtime"
 WORK_DIR = RUNTIME_DIR / "work"      # empty folder agents are started in
 LOG_FILE = RUNTIME_DIR / "last_run.log"
-DESKDIVE_EXE = RUNTIME_DIR / "deskdive" / "deskdive.exe"
+DESKDIVE_EXE = RUNTIME_DIR / "deskdive" / _names.DESKDIVE
 DESKDIVE_CONFIG = APP_DIR / "deskdive.toml"
 CONFIG_FILE = PROJECT_DIR / "config.toml"
 CONTROL_DIR = RUNTIME_DIR / "control"    # approval questions and answers
@@ -102,7 +126,6 @@ ECHO_RMS = _user.get("echo_threshold", 800)   # speech must beat this then
 ECHO_SECONDS = 0.5           # the sound arrives this much later
 # ----- Windows can take our voice out of the microphone. Measured at 100%
 # ----- volume: it leaves nothing of it, but makes chatter 20 times louder
-SPEECH_CATEGORY = 9          # AudioCategory_Speech; does not dim the music
 CLEAN_SILENCE_RMS = 60       # nobody speaks
 CLEAN_SPEECH_RMS = 400       # somebody does, near or far
 NEAR_BLOCKS = 2              # judge how close they are over 0.1 s
@@ -271,11 +294,6 @@ SIMPLE_COMMANDS = {
 }
 WINDOW_COMMANDS = ("close", "minimize", "maximize")
 APP_MAKERS = ("google", "microsoft")     # left out when people name an app
-TERMINAL_WINDOW = "CASCADIA_HOSTING_WINDOW_CLASS"
-# ----- Closing one of these can end many tabs or a running program.
-# ----- Chrome's kind is shared by apps made with it, such as VS Code.
-TABBED_WINDOWS = {TERMINAL_WINDOW, "ConsoleWindowClass", "Chrome_WidgetWin_1",
-                  "MozillaWindowClass", "CabinetWClass", "Notepad"}
 # ----- What the agent is told that the app did
 DID = ("(Just before this I said {text!r}. You did it at once and said "
        "{reply!r}.) ")
@@ -305,33 +323,16 @@ PROGRESS_SILENCE_SECONDS = 25  # then say that it is still working
 APPROVAL_SECONDS = 40
 REFUSED = "the user said no"
 SHUTDOWN_SECONDS = 30
-PROTECTED_PROGRAMS = {"explorer.exe", "dwm.exe", "csrss.exe",
-                      "winlogon.exe", "lsass.exe", "services.exe",
-                      "wininit.exe", "svchost.exe", "smss.exe",
-                      "sihost.exe", "fontdrvhost.exe"}
 
 # ----- Files
 FIND_SECONDS = 3
-MAIN_FOLDERS = ("Desktop", "Documents", "Downloads", "Music", "OneDrive",
-                "Pictures", "Videos")
 FIND_LIMIT = 15
-SKIPPED_FOLDERS = {"AppData", "node_modules", "__pycache__", "venv"}
+SKIPPED_FOLDERS = _names.PROGRAM_FOLDERS | {"node_modules", "__pycache__",
+                                            "venv"}
 OPENABLE = {".pdf", ".txt", ".md", ".csv", ".rtf", ".doc", ".docx", ".xls",
             ".xlsx", ".ppt", ".pptx", ".odt", ".epub", ".jpg", ".jpeg",
             ".png", ".gif", ".webp", ".heic", ".bmp", ".mp3", ".wav",
             ".flac", ".m4a", ".mp4", ".mkv", ".mov", ".avi", ".webm"}
-# ----- Files that run when opened, and folders whose files run by themselves
-RUNNABLE = re.compile(
-   r"\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|jse?|wsf|hta|msi|msix|appx|scr|pif|"
-   r"lnk|url|reg|cpl|dll|jar|pyw?)$", re.I)
-SELF_RUNNING_FOLDERS = {"WindowsPowerShell", "PowerShell"}
-SETTINGS_PAGES = {
-   "home": "", "bluetooth": "bluetooth", "wifi": "network-wifi",
-   "display": "display", "sound": "sound", "battery": "batterysaver",
-   "apps": "appsfeatures", "updates": "windowsupdate",
-   "storage": "storagesense", "notifications": "notifications",
-   "background": "personalization-background", "mouse": "mousetouchpad",
-   "keyboard": "easeofaccess-keyboard", "printers": "printers"}
 
 # ----- The agent
 EFFORT = "low"
@@ -342,7 +343,7 @@ MAX_CONTEXT_TOKENS = 40000   # screenshots pile up; past this, start fresh
 KEPT_TURNS = 8               # recent exchanges carried into a fresh start
 RULES = (
    f"You are {NAME}, a hands-free voice assistant that controls this "
-   "Windows PC. "
+   f"{_names.COMPUTER}. "
    "Keep each tool output small: use narrow search terms and read only "
    "the part you need. Widen only if the first look misses.\n"
    "Each user message is a speech transcript from an open microphone, so "
@@ -456,8 +457,8 @@ LOCAL_REPLY_TOKENS = 300
 LOCAL_RESULT_LETTERS = 3000
 LOCAL_STEPS = 10
 LOCAL_RULES = (
-   f"You are {NAME}. You control this Windows PC with tools for a user who "
-   "speaks to you. "
+   f"You are {NAME}. You control this {_names.COMPUTER} with tools for a "
+   "user who speaks to you. "
    "Use the one right tool at once, then answer in one short plain "
    "sentence. Answer questions and sums yourself, without a tool, in "
    "digits. If the user just wants to talk, talk like a friend.\n"
@@ -522,15 +523,6 @@ RISKY = re.compile(
 AGENT_PLACE = re.compile(
    r"\b(claude|chatgpt|codex|copilot|gemini|cursor|code\.exe|windsurf|"
    r"opencode|perplexity|deepseek|grok)\b", re.I)
-TERMINALS = {"windowsterminal.exe", "conhost.exe", "openconsole.exe",
-             "cmd.exe", "powershell.exe", "pwsh.exe", "mintty.exe",
-             "wezterm-gui.exe", "alacritty.exe"}
-# ----- Enter starts programs or changes the system in these
-NO_MESSAGES = {"explorer.exe", "searchhost.exe", "searchapp.exe",
-               "startmenuexperiencehost.exe", "taskmgr.exe", "regedit.exe",
-               "mmc.exe", "powershell_ise.exe", "consent.exe",
-               "credentialuibroker.exe", "systemsettings.exe",
-               "setuphost.exe", "msiexec.exe"}
 
 # ----- Clicking by name. These words on a button wait for a spoken yes
 RISKY_CLICK = re.compile(
@@ -546,10 +538,6 @@ RISKY_CLICK = re.compile(
    r"upgrade|update (now|and)|turn off|permanent|"
    r"(can.?t|cannot) be undone|format( (disk|drive|local)|\.\.\.|\u2026))",
    re.I)
-# ----- A program or script, as named in a search result or a download list
-RISKY_FILE = re.compile(
-   r"\.(exe|bat|cmd|ps1|vbs|vbe|jse|wsf|hta|msi|scr|pif|lnk|url|reg)\b",
-   re.I)
 # ----- ...and so does every button in windows with such titles
 RISKY_PLACE = re.compile(
    r"\b(bank|wallet|checkout|payment|windows security|firewall|"
@@ -559,15 +547,9 @@ AGREE = re.compile(r"ok(ay)?|yes|yes to all|continue|confirm|apply|"
                    r"finish|proceed|save changes|i understand")
 COMMAND_WORDS = 6            # a longer name is content, not a command...
 FIRST_WORDS = 2              # ...unless it opens like one
-NEVER_CLICK = {"deskdive.exe", "consent.exe", "credentialuibroker.exe",
-               "lockapp.exe", "logonui.exe", "python.exe", "pythonw.exe"}
-ASK_EVERY_CLICK = {"regedit.exe", "mmc.exe", "msiexec.exe", "taskmgr.exe",
-                   "setuphost.exe", "sechealthui.exe"}
 MOST_CONTROLS = 3000
 MOST_CLICKS = 12             # after the first, in one call
 FEW_CONTROLS = 12            # fewer: the program may still be waking up
-# ----- Browsers, and the many apps made with one, name nothing until asked
-SLEEPY_WINDOWS = ("Chrome", "Mozilla", "WinUIDesktop", "ApplicationFrame")
 LINES_SHOWN = 120
 NEW_LINES_SHOWN = 40
 NAME_SHOWN = 100             # letters of one name
@@ -576,14 +558,8 @@ ANSWER_MS = 3000             # then give up on a program that hangs
 SCROLL_SECONDS = 0.3
 CHANGE_SECONDS = 0.8         # to see what a click did
 
-# ----- One-step PC tools: browser -> (program, end of its window title)
-BROWSERS = {"chrome": ("chrome.exe", " - Google Chrome"),
-            "edge": ("msedge.exe", "Edge"),
-            "firefox": ("firefox.exe", "Mozilla Firefox"),
-            "brave": ("brave.exe", " - Brave")}
+# ----- One-step PC tools
 BLANK_TABS = ("New tab", "New Tab", "Untitled", "about:blank")
-HIDDEN_WINDOWS = {"Cosmo", "Program Manager",
-                  "Windows Input Experience"}
 APP_LIST_SECONDS = 10
 FOCUS_SECONDS = 3            # up to 0.9 when idle, and more under load
 APP_SECONDS = 6
@@ -601,7 +577,6 @@ BUBBLE_DETAIL = (14, 33, 192, 68)        # left, top, right, bottom
 BUBBLE_LETTERS = 58          # what fits on its two lines
 BUBBLE_TAG = (100, 13, 178, 31)
 BUBBLE_CLOSE = (176, 10, 200, 32)
-BUBBLE_FONTS = (("Segoe UI Semibold", 12, 600), ("Segoe UI", 10, 600))
 # ----- He is quiet: the bubble opens for this many seconds in these states,
 # ----- and in any state while the mouse is on him
 BUBBLE_SECONDS = {"starting": 3600, "thinking": 3, "approve": 600,

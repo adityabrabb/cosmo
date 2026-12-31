@@ -12,13 +12,20 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import approval
 import constants as C
+import here
 import pc_files
 import pc_send
 import pc_ui
 import settings
+from control import BUTTON, LINK
 from speech import is_quit
 
-LINK, BUTTON = 50005, pc_ui.BUTTON
+# ----- A script, and a file that runs by itself, on this system
+SCRIPT, SELF_RUNNING = {
+   "windows": ("backup.bat", "Documents/WindowsPowerShell/profile.ps1"),
+   "linux": ("backup.sh", "bin/ls"),
+   "mac": ("backup.command", "Applications/Notes.app"),
+}[here.SYSTEM]
 failures = []
 
 
@@ -46,7 +53,7 @@ def clicks():
          ("Yes", BUTTON, "Notes", ["This cannot be undone."], True),
          ("Permanently delete my account and all of my data", LINK,
           "Settings", [], True),
-         ("backup.bat", LINK, "Search", [], True),
+         (SCRIPT, LINK, "Search", [], True),
          ("Approve", BUTTON, "GitHub", [], True),
          ("Sam: did you delete the old photos from the trip?", LINK,
           "Inbox", [], False),
@@ -88,11 +95,15 @@ def files():
    """Purpose: places whose files run by themselves are off limits."""
    home = Path.home()
    for place in (C.PROJECT_DIR/"claude.exe", C.APP_DIR/"json.py",
-                 home/"Documents"/"WindowsPowerShell"/"profile.ps1"):
+                 home/SELF_RUNNING):
       check(f"nothing may be put at {place.name}",
             refuses(pc_files.changeable, place))
    check("a normal place is fine",
          not refuses(pc_files.changeable, home/"Documents"/"notes.txt"))
+   check("hidden folders are off limits",
+         refuses(pc_files.in_home, ".config/autostart/a.pdf"))
+   if here.SYSTEM != "windows":
+      return
    begun = time.monotonic()
    check("a network folder is refused without a look at it",
          refuses(pc_files.in_home, r"\\192.0.2.1\share\a.pdf")

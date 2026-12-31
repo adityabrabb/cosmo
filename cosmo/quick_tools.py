@@ -6,17 +6,11 @@ voice app, so they are offered only when it starts this server (--app).
 There is deliberately no tool that runs commands, starts programs by path
 or deletes for good.
 """
-import ctypes
 import difflib
 import json
-import os
-import subprocess
 import sys
 import threading
 import time
-import winreg
-from ctypes import wintypes
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import approval
@@ -25,66 +19,20 @@ import pc_files
 import pc_send
 import pc_system
 import pc_ui
-from pc_system import tap, user32
+from here import part
 
-WM_CLOSE = 0x0010
-SW_RESTORE = 9
-UNUSED_KEY = 0xE8            # assigned to nothing, so it is harmless
-MEDIA_KEYS = {"play_pause": 0xB3, "next": 0xB0, "previous": 0xB1,
-              "volume_down": 0xAE, "volume_up": 0xAF}
-ENUM_WINDOWS = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND,
-                                  wintypes.LPARAM)
-user32.GetForegroundWindow.restype = wintypes.HWND
-user32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT,
-                                wintypes.WPARAM, wintypes.LPARAM)
+desktop = part("desktop")
+system = part("system")
+front, windows = desktop.front, desktop.windows
+class_of, title_of = desktop.class_of, desktop.title_of
+MEDIA_KEYS = ("play_pause", "next", "previous", "volume_down", "volume_up")
 
 
 # ----- Windows on screen
-def title_of(window) -> str:
-   """Purpose: return a window's title."""
-   text = ctypes.create_unicode_buffer(512)
-   user32.GetWindowTextW(wintypes.HWND(window), text, 512)
-   return text.value
-
-
-def class_of(window) -> str:
-   """Purpose: return the kind of a window, by Windows' name for it."""
-   kind = ctypes.create_unicode_buffer(64)
-   user32.GetClassNameW(wintypes.HWND(window), kind, 64)
-   return kind.value
-
-
-def windows() -> dict:
-   """Purpose: map handle to title for every real open window."""
-   found = {}
-
-   def visit(window, _):
-      cloaked = wintypes.DWORD()
-      # ----- 14 = DWMWA_CLOAKED: suspended Store apps look visible
-      ctypes.windll.dwmapi.DwmGetWindowAttribute(
-         wintypes.HWND(window), 14, ctypes.byref(cloaked), 4)
-      title = title_of(window)
-      hidden = cloaked.value or not user32.IsWindowVisible(
-         wintypes.HWND(window))
-      if title and not hidden and title not in C.HIDDEN_WINDOWS:
-         found[window] = title
-      return True
-
-   user32.EnumWindows(ENUM_WINDOWS(visit), 0)
-   return found
-
-
 def focus(window) -> bool:
    """Purpose: bring a window to the front and report whether it worked."""
-   handle = wintypes.HWND(window)
-   if user32.IsIconic(handle):
-      user32.ShowWindow(handle, SW_RESTORE)
-   # ----- Windows only lets the process with the latest input do this
-   tap(UNUSED_KEY)
-   user32.SetForegroundWindow(handle)
-   return bool(wait_until(
-      lambda: user32.GetForegroundWindow() == window,
-      C.FOCUS_SECONDS))
+   desktop.to_front(window)
+   return bool(wait_until(lambda: front() == window, C.FOCUS_SECONDS))
 
 
 def wait_until(test, seconds: float):
@@ -105,7 +53,7 @@ def matching(name: str) -> dict:
 
 # ----- Installed apps, read once in the background
 class Apps:
-   """Purpose: hold the Start menu's names and ids."""
+   """Purpose: hold the names and ids of the installed apps."""
 
    def __init__(self):
       self.ids = {}
@@ -113,14 +61,8 @@ class Apps:
       self.thread.start()
 
    def _load(self):
-      """Purpose: read the Start menu through PowerShell."""
-      script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
-                "Get-StartApps | ConvertTo-Json -Compress")
-      done = subprocess.run(
-         ["powershell", "-NoProfile", "-Command", script],
-         capture_output=True, stdin=subprocess.DEVNULL,
-         creationflags=subprocess.CREATE_NO_WINDOW)
-      self.ids = {a["Name"]: a["AppID"] for a in json.loads(done.stdout)}
+      """Purpose: read what is installed."""
+      self.ids = system.installed_apps()
 
    def find(self, name: str) -> list:
       """Purpose: return the best matching app names, best first."""
@@ -137,22 +79,7 @@ class Apps:
 apps = None
 
 
-def find_browsers() -> dict:
-   """Purpose: map each installed browser to its program."""
-   found = {"default": None}
-   for name, (file, _) in C.BROWSERS.items():
-      for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-         try:
-            path = winreg.QueryValue(root, rf"{APP_PATHS}\{file}")
-         except OSError:
-            continue
-         found.setdefault(name, path.strip('"'))
-   # end for each browser
-   return found
-
-
-APP_PATHS = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
-BROWSERS = find_browsers()
+BROWSERS = system.find_browsers()
 
 
 # ----- The tools. Each returns one short line for Claude.
@@ -167,16 +94,11 @@ def open_web(url: str, browser: str = "") -> str:
       raise ValueError(f"{browser!r} is not one of {list(BROWSERS)}")
    program = BROWSERS[browser]
    suffix = C.BROWSERS[browser][1] if program else ""
-   before = title_of(user32.GetForegroundWindow())
-   if program:
-      subprocess.Popen([program, url], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
-   else:
-      os.startfile(url)
+   before = title_of(front())
+   system.open_url(url, program)
 
    def loaded():
-      title = title_of(user32.GetForegroundWindow())
+      title = title_of(front())
       ready = title.endswith(suffix) and title != before
       return title if ready and not title.startswith(C.BLANK_TABS) else ""
 
@@ -192,12 +114,12 @@ def open_app(name: str) -> str:
       raise ValueError(f"no installed app is called {name!r}")
    app = found[0]
    for window, title in windows().items():
-      if title == app or title.endswith(f" - {app}"):
+      if desktop.is_of_app(window, title, app, apps.ids[app]):
          state = "in front" if focus(window) else "open but not in front"
          return f"{title} was already open, now {state}"
    # end for each window
    before = set(windows())
-   os.startfile(f"shell:AppsFolder\\{apps.ids[app]}")
+   system.start_app(apps.ids[app])
 
    def appeared():
       return next((w for w in windows() if w not in before), None)
@@ -206,15 +128,16 @@ def open_app(name: str) -> str:
    others = f" (other matches: {', '.join(found[1:4])})" if found[1:] else ""
    if not window:
       return f"Started {app}, but no window has appeared yet{others}"
-   if user32.GetForegroundWindow() != window:
+   if front() != window:
       focus(window)
    return f"Opened {app}: window {title_of(window)!r}{others}"
 
 
 def list_windows() -> str:
    """Purpose: name every open window without a screenshot."""
-   front = user32.GetForegroundWindow()
-   return "\n".join(("* " if w == front else "  ") + t
+   desktop.need_windows()
+   now = front()
+   return "\n".join(("* " if w == now else "  ") + t
                     for w, t in windows().items()) or "No windows are open"
 
 
@@ -222,6 +145,7 @@ def one_window(name: str):
    """Purpose: find exactly one open window or explain why not."""
    if not name.strip():
       raise ValueError("say which window; list_windows shows them")
+   desktop.need_windows()
    found = matching(name)
    if len(found) != 1:
       shown = "; ".join(found.values()) or "none"
@@ -244,14 +168,14 @@ def close_window(name: str) -> str:
 
 def shut(window) -> bool:
    """Purpose: ask a window to close and report whether it did."""
-   user32.PostMessageW(window, WM_CLOSE, 0, 0)
+   desktop.ask_to_close(window)
    return bool(wait_until(lambda: window not in windows(), C.CLOSE_SECONDS))
 
 
 def arrange_window(name: str, how: str) -> str:
    """Purpose: resize or snap one open window."""
    window, title = one_window(name)
-   pc_system.place(window, how)
+   desktop.place(window, how)
    return f"{title}: {how}"
 
 
@@ -290,8 +214,9 @@ def media(action: str, times: int = 0) -> str:
       return pc_system.set_mute(action == "mute")
    # ----- "Louder" should be noticeable; a song is skipped once
    times = times or (5 if action in ("volume_up", "volume_down") else 1)
-   for _ in range(max(1, min(int(times), 50))):
-      tap(MEDIA_KEYS[action])
+   if action not in MEDIA_KEYS:
+      raise ValueError(f"choose one of: {', '.join(MEDIA_KEYS)}")
+   system.media_key(action, max(1, min(int(times), 50)))
    return f"Pressed {action} x{times}"
 
 
@@ -368,8 +293,8 @@ TOOLS = {
               "times": number(1, 50)}, ACTS),
    "set_brightness": (pc_system.set_brightness, "Set screen brightness.",
                       {"percent": number(5, 100)}, SETS),
-   "open_settings": (pc_system.open_settings, "Open a Windows Settings "
-                     "page. background is the wallpaper.",
+   "open_settings": (pc_system.open_settings, f"Open a {C.SYSTEM_NAME} "
+                     "Settings page. background is the wallpaper.",
                      {"page": choice(*C.SETTINGS_PAGES)}, SETS),
    "pc_status": (pc_system.pc_status, "Time, battery and free space.", {},
                  LOOKS),
@@ -379,7 +304,7 @@ APP_TOOLS = {
                  + ASKS, {**PATH, "to": words(
                     "New path or existing folder, relative to home")}, LOSES),
    "recycle_item": (pc_files.recycle_item, "Delete a file or folder to the "
-                    "Recycle Bin." + ASKS, PATH, LOSES),
+                    f"{C.TRASH}." + ASKS, PATH, LOSES),
    "force_quit": (force_quit, "End a frozen app." + ASKS, WINDOW, LOSES),
    "power": (pc_system.power, "Lock, sleep, restart, shut down, or cancel "
              "a shutdown." + ASKS, {"action": choice(

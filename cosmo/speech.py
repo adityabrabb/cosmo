@@ -1,7 +1,6 @@
 """Purpose: hear the user: microphone, speech to text, key phrases."""
 import collections
 import difflib
-import os
 import queue
 import re
 import threading
@@ -10,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 import constants as C
+import here
 from echo import loudness
 
 
@@ -112,7 +112,7 @@ class Segmenter:
 
 
 class Microphone:
-   """Purpose: stream the Windows default microphone into a queue."""
+   """Purpose: stream the default microphone into a queue."""
 
    def __init__(self):
       self.blocks = queue.Queue()     # (block, the same without our voice)
@@ -122,16 +122,15 @@ class Microphone:
 
    def start(self):
       """Purpose: open the microphone. Side effect: starts recording."""
-      import sounddevice
+      sound = here.part("sound")
       self.clean.clear()
-      self.stream = self._open(self._add)
+      self.stream = sound.microphone(self._add)
       self.stream.start()
       try:
-         self.second = self._open(
-            lambda data, *_: self.clean.append(data[:, 0].copy()),
-            C.SPEECH_CATEGORY)
+         self.second = sound.microphone(
+            lambda data, *_: self.clean.append(data[:, 0].copy()), True)
          self.second.start()
-      except (AttributeError, sounddevice.PortAudioError):
+      except sound.ERRORS:
          self.second = None        # interrupting then takes a louder voice
 
    def _add(self, data, *_):
@@ -141,23 +140,6 @@ class Microphone:
       except IndexError:
          clean = None
       self.blocks.put((data[:, 0].copy(), clean))
-
-   def _open(self, callback, category=0):
-      """Purpose: prepare a stream from the default microphone.
-      In the speech category Windows removes what the speakers play.
-      """
-      import sounddevice
-      settings = sounddevice.WasapiSettings(auto_convert=True)
-      settings._streaminfo.streamCategory = category
-      api = next(a for a in sounddevice.query_hostapis()
-                 if "WASAPI" in a["name"])
-      if api["default_input_device"] < 0:
-         raise OSError("Windows has no microphone")
-      return sounddevice.InputStream(
-         samplerate=C.SAMPLE_RATE, channels=1, dtype="int16",
-         blocksize=round(C.SAMPLE_RATE*C.BLOCK_SECONDS),
-         device=api["default_input_device"], extra_settings=settings,
-         callback=callback)
 
    def stop(self):
       """Purpose: release the microphone."""
@@ -169,19 +151,18 @@ class Microphone:
          self.stream = None
 
    def restart(self) -> bool:
-      """Purpose: open the microphone Windows has now; tell if it worked.
+      """Purpose: open the microphone there is now; tell if it worked.
       Nothing may be playing: the list of devices is made anew.
       """
-      import sounddevice
+      sound = here.part("sound")
       try:
          self.stop()
-      except sounddevice.PortAudioError:
+      except sound.ERRORS:
          self.stream = None        # it was unplugged
       try:
-         sounddevice._terminate()
-         sounddevice._initialize()
+         sound.look_again()
          self.start()
-      except (OSError, StopIteration, sounddevice.PortAudioError):
+      except sound.ERRORS:
          return False
       return True
 
@@ -303,19 +284,14 @@ def report_download(size: str, done, news):
 
 
 def add_cuda_folders():
-   """Purpose: let Whisper find the GPU libraries installed by pip.
-   Side effect: extends this process's library path.
-   """
+   """Purpose: let Whisper find the GPU libraries installed by pip."""
    try:
       import nvidia
    except ImportError:
       return
    for root in nvidia.__path__:
       for name in ("cublas", "cudnn"):
-         folder = Path(root)/name/"bin"
-         if folder.is_dir():
-            os.add_dll_directory(str(folder))
-            os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ['PATH']}"
+         here.part("process").add_gpu_libraries(Path(root)/name)
    # end for each nvidia folder
 
 

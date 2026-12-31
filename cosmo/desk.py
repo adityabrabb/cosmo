@@ -9,10 +9,11 @@ import json
 import re
 
 import constants as C
-import pc_system
-import pc_ui
 import quick_tools
+from here import part
 from speech import plain
+
+controls, desktop = part("controls"), part("desktop")
 
 OPEN = re.compile(rf"{C.POLITE}(?:open|launch|start) ?(?:up )?(?:the |my )?"
                   rf"(?P<name>.+?)(?: app)?{C.POLITE_END}")
@@ -64,7 +65,7 @@ class Desk:
    def about(self) -> str:
       """Purpose: describe the open windows for the agent, front first."""
       shown = []
-      front = quick_tools.user32.GetForegroundWindow()
+      front = quick_tools.front()
       for window, title in list(quick_tools.windows().items())[:C.MOST_SHOWN]:
          line = quoted(title) + (" (in front)" if window == front else "")
          tabs = tabs_of(window)
@@ -118,7 +119,7 @@ def tabs_of(window) -> list:
    """Purpose: name a terminal's tabs; its title shows only one of them."""
    if quick_tools.class_of(window) != C.TERMINAL_WINDOW:
       return []
-   return pc_ui.tab_names(window)
+   return controls.tab_names(window)
 
 
 def quoted(title: str) -> str:
@@ -131,12 +132,12 @@ def change_front(action: str) -> str:
    """Purpose: close or resize the window in front.
    Closing a browser or terminal can lose many tabs, so the agent decides.
    """
-   window = quick_tools.user32.GetForegroundWindow()
+   window = quick_tools.front()
    title = quick_tools.windows().get(window)
    if not title:
       return ""
    if action != "close":
-      pc_system.place(window, action)
+      desktop.place(window, action)
       return "Okay."
    if quick_tools.class_of(window) in C.TABBED_WINDOWS:
       return ""

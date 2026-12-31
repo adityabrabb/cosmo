@@ -7,7 +7,7 @@ import threading
 import time
 
 import constants as C
-from agent_base import (BaseAgent, end_tree, is_ignore, mcp_servers,
+from agent_base import (HIDDEN, BaseAgent, end_tree, is_ignore, mcp_servers,
                         program)
 
 # ----- Where a reply can be cut: after a mark that a space follows
@@ -73,7 +73,7 @@ class ClaudeAgent(BaseAgent):
          command, cwd=C.APP_DIR, stdin=subprocess.PIPE,
          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
          encoding="utf-8", errors="replace",
-         creationflags=subprocess.CREATE_NO_WINDOW)
+         **HIDDEN)
       threading.Thread(target=self._read, daemon=True,
                        args=(self.process, self.events)).start()
       self.blocked = False

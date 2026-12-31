@@ -1,4 +1,4 @@
-"""Purpose: turn the drawings in bloo.html into bloo.npz and bloo.ico.
+"""Purpose: turn the drawings in bloo.html into bloo.npz, bloo.ico and bloo.png.
 
 Usage: python design/bake.py
 Only needed after changing a drawing. Needs Playwright, Pillow and internet
@@ -47,6 +47,7 @@ def save_icon(picture):
             for side in (256, 128, 64, 48, 32, 24, 20, 16)]
    sizes[0].save(ICON, append_images=sizes[1:],
                  sizes=[icon.size for icon in sizes])
+   sizes[0].save(ICON.with_suffix(".png"))          # for Linux and Mac
 
 
 if __name__ == "__main__":

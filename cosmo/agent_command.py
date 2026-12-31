@@ -5,7 +5,7 @@ import subprocess
 import threading
 
 import constants as C
-from agent_base import (BaseAgent, end_tree, mcp_servers, program,
+from agent_base import (HIDDEN, BaseAgent, end_tree, mcp_servers, program,
                         wait_for_deskdive_exit)
 from speech import after_name
 
@@ -49,7 +49,7 @@ class CommandAgent(BaseAgent):
          arguments, cwd=C.WORK_DIR, env={**os.environ, **extra},
          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
          stderr=self.ERRORS, encoding="utf-8", errors="replace",
-         creationflags=subprocess.CREATE_NO_WINDOW)
+         **HIDDEN)
       timer = threading.Timer(C.TURN_LIMIT_SECONDS, self.interrupt)
       timer.start()
       if self.stopped:

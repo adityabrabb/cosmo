@@ -19,7 +19,7 @@ import numpy as np
 from test_voice import C, App, check, failures, wait_log
 from test_odd_requests import Session, spoken
 import voice
-from quick_tools import WM_CLOSE, user32, windows
+from quick_tools import desktop, windows
 
 LONG = ("Here is a long story about a lighthouse keeper who painted every "
         "stone on the beach a different colour, and nobody knew why, until "
@@ -302,7 +302,7 @@ def main() -> int:
    # ----- Put back what the test changed, only what it made itself
    for window, title in windows().items():
       if window not in before and title.endswith("File Explorer"):
-         user32.PostMessageW(window, WM_CLOSE, 0, 0)
+         desktop.ask_to_close(window)
    if chosen is None:
       C.VOICE_FILE.unlink(missing_ok=True)
    else:

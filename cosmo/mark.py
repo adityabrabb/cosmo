@@ -5,17 +5,14 @@ which already draws the dragon, shows the ring. The mouse and keyboard
 go straight through it.
 """
 import time
-import tkinter as tk
-from ctypes import wintypes
 
 import numpy as np
 
 import approval
 import constants as C
-import layered
+from here import part
 
-CLICK_THROUGH, NO_FOCUS = 0x20, 0x08000000
-HIDE, SHOW_QUIETLY = 0, 8
+picture = part("picture")
 FRAME_MS = 25
 
 
@@ -48,15 +45,9 @@ class Mark:
       self.seen = 0
       self.began = self.ends = 0.0
       approval.remove(approval.MARK)
-      self.top = tk.Toplevel(root)
-      self.top.title("")
-      self.top.overrideredirect(True)
-      self.top.attributes("-topmost", True)
-      self.top.geometry("1x1+0+0")
-      self.top.update_idletasks()
-      self.window = int(self.top.wm_frame(), 16)
-      layered.make_layered(self.window, CLICK_THROUGH | NO_FOCUS)
-      layered.user32.ShowWindow(wintypes.HWND(self.window), HIDE)
+      self.glass = picture.Glass("", root, through=True)
+      self.glass.place(0, 0, 1, 1)
+      self.glass.hide()
 
    def check(self):
       """Purpose: show a new note's ring; costs one look at a folder."""
@@ -78,18 +69,15 @@ class Mark:
       width, height = right - left + 2*gap, bottom - top + 2*gap
       running = self.canvas is not None
       self._free()
-      self.canvas = layered.Canvas(width, height)
+      self.canvas = picture.Canvas(width, height)
       self.canvas.pixels[:] = ring(width, height, self.scale)
       self.began = time.monotonic()
       self.ends = self.began + seconds
       self.corner = (left - gap, top - gap)
       # ----- tkinter must know the size too, or it changes it back
-      self.top.geometry(f"{width}x{height}+{left - gap}+{top - gap}")
-      self.top.update_idletasks()
-      # ----- tkinter resets the see-through mode when it shows a window
-      layered.make_layered(self.window, CLICK_THROUGH | NO_FOCUS)
-      self.canvas.show(self.window, self.corner, 0)
-      layered.user32.ShowWindow(wintypes.HWND(self.window), SHOW_QUIETLY)
+      self.glass.place(*self.corner, width, height)
+      self.glass.show(self.canvas, self.corner, 0)
+      self.glass.reveal()
       if not running:
          self._fade()
 
@@ -97,14 +85,14 @@ class Mark:
       """Purpose: let the ring come and go gently."""
       now = time.monotonic()
       if now >= self.ends:
-         layered.user32.ShowWindow(wintypes.HWND(self.window), HIDE)
+         self.glass.hide()
          self._free()
          return
       strength = min(1, (now - self.began)/C.MARK_FADE_IN,
                      (self.ends - now)/C.MARK_FADE_OUT)
-      self.canvas.show(self.window, self.corner,
-                       round(255*C.MARK_STRENGTH*strength))
-      self.top.after(FRAME_MS, self._fade)
+      self.glass.show(self.canvas, self.corner,
+                      round(255*C.MARK_STRENGTH*strength))
+      self.glass.top.after(FRAME_MS, self._fade)
 
    def _free(self):
       """Purpose: give the picture's memory back."""

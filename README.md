@@ -1,8 +1,8 @@
-![Cosmo: say it, and your Windows PC does it. "Close everything except my browser!"](docs/cover.png)
+![Cosmo: say it, and your PC does it. "Close everything except my browser!"](docs/cover.png)
 
 # Cosmo
 
-**Say it, and your Windows PC does it.** Cosmo is a small ice dragon who sits
+**Say it, and your PC does it.** Cosmo is a small ice dragon who sits
 in the corner of your screen, listens, and gets things done with the AI you
 already use. No wake word, no key to hold, no chat window.
 
@@ -27,10 +27,18 @@ already use. No wake word, no key to hold, no chat window.
 
 ## Install
 
-**Windows only for now. Linux and Mac are coming soon.**
+You need one AI agent that is already signed in, or
+[Ollama](https://ollama.com) for offline use, and Python 3.11 or newer.
 
-You need Windows 10 or 11, 64-bit Python 3.11 or newer, and one AI agent that
-is already signed in, or [Ollama](https://ollama.com) for offline use.
+| System | State |
+| --- | --- |
+| Windows 10 and 11, 64-bit | Finished |
+| Linux with X11 | Beta, tested on Ubuntu 24.04 |
+| Linux with Wayland | Beta. He hears, speaks and opens apps, files and web pages, but cannot see or use windows; choose an X11 or "Xorg" session when you sign in for that |
+| Mac with an Apple chip, macOS 14 or newer | Beta |
+
+### Windows
+
 Get Python from [python.org](https://www.python.org/downloads/windows/) and
 tick "Add python.exe to PATH".
 
@@ -40,17 +48,36 @@ cd cosmo
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Or paste this into your agent:
+Then double-click **Cosmo** on the desktop.
+
+### Linux and Mac
+
+```bash
+git clone https://github.com/adityabrabb/cosmo
+cd cosmo
+bash install.sh
+```
+
+It tells you if a system package is missing. Then start **Cosmo** from your
+apps; on a Mac he is in the Applications folder in your home folder.
+
+A Mac asks for the microphone at the first start. Also turn on Cosmo in System
+Settings, Privacy & Security, under **Accessibility**, so that he can click
+and type, and under **Screen Recording** for screenshots.
+
+### Any system
+
+Paste this into your agent:
 
 > Clone https://github.com/adityabrabb/cosmo, read AGENTS.md and set it up
 > for me.
 
-Then double-click **Cosmo** on the desktop. The first start downloads the
-speech model (0.5 to 1.5 GB) and the voice (63 MB); his bubble shows how far
-it is. An NVIDIA GPU makes him faster, and adds 1.3 GB to the install. Without
-one he uses a smaller model on the processor.
+The first start downloads the speech model (0.5 to 1.5 GB) and the voice
+(63 MB); his bubble shows how far it is. An NVIDIA GPU makes him faster, and
+adds 1.3 GB to the install. Without one he uses a smaller model on the
+processor.
 
-**Updating:** close Cosmo, then run `git pull` and `install.ps1` again. From
+**Updating:** close Cosmo, then run `git pull` and the installer again. From
 version 1.0 this is needed, because the program folder is now called `cosmo`;
 if you added the `pc` tools to another agent, remove `pc` there and run
 `connect.py` again.
@@ -105,7 +132,7 @@ for the offline model, the new AI is told what you just talked about.
 
 Install Ollama and one small model that can use tools:
 
-```powershell
+```bash
 ollama pull qwen3.5:2b    # 2.7 GB
 ```
 
@@ -140,7 +167,8 @@ Alan are British. Each is a 63 MB download the first time.
 | Misses what you say | Raise `max_doubt`; `.runtime/last_run.log` shows what he dropped |
 | Interrupts himself | Raise `echo_threshold`, or use headphones |
 | Says "Close the other DeskDive window" | Close DeskDive; only one can run |
-| Shows "I hear nothing" | Allow the microphone in Windows: Settings, Privacy & security, Microphone, "Let desktop apps access your microphone" |
+| Shows "I hear nothing" | Allow the microphone. Windows: Settings, Privacy & security, Microphone, "Let desktop apps access your microphone". Mac: System Settings, Privacy & Security, Microphone |
+| Says that this desktop runs on Wayland | Sign out and choose an X11 or "Xorg" session |
 | Says Claude Code is not signed in | Open a terminal, type `claude`, sign in, then ask again |
 | Does not start, or anything else | Look at the end of `.runtime/last_run.log`, or [open an issue](https://github.com/adityabrabb/cosmo/issues) |
 
@@ -150,7 +178,7 @@ Alan are British. Each is a 63 MB download the first time.
 any agent 15 tools for web pages, apps, files, windows, volume, brightness,
 settings and PC status. Tools that need a spoken yes come only with Cosmo.
 
-```powershell
+```bash
 python cosmo/connect.py claude   # or codex, or vscode
 python cosmo/connect.py json     # prints the setting for any other client
 ```
@@ -172,7 +200,7 @@ when you are not using it.
   next start.
 - The one-step tools cannot run commands or delete for good.
   Web addresses must be http or https, and files must be in your own folders.
-- Deleting (to the Recycle Bin), moving, renaming, force-quitting, locking,
+- Deleting (to the Recycle Bin or Trash), moving, renaming, force-quitting, locking,
   sleep, restart and shutdown wait for your "yes". Anyone the microphone can
   hear can say it.
 - Claude Code, Codex and OpenCode are started without shell access. A custom
@@ -199,7 +227,9 @@ when you are not using it.
 
 ## Good to know
 
-- Windows only.
+- On a Mac he cannot take his own voice out of the microphone yet, so speak
+  up to interrupt him, or use headphones.
+- NVIDIA speed-up is for Windows and 64-bit Intel or AMD Linux.
 - He speaks English, and "stop", "yes", "no" and the other phrases above work
   in English only, whatever `language` you set.
 - Clicking by name takes about a quarter of a second, plus the AI's thinking.
@@ -212,8 +242,10 @@ when you are not using it.
   speakers leak into the microphone.
 - The speech model needs about 1 GB of graphics memory, the offline AI about
   2 GB more.
-- To uninstall, delete this folder and the desktop shortcut. The speech model
-  is in `%USERPROFILE%\.cache\huggingface`.
+- To uninstall, delete this folder and the shortcut: on the desktop on Windows,
+  `~/.local/share/applications/cosmo.desktop` on Linux, and
+  `~/Applications/Cosmo.app` on a Mac. The speech model is in
+  `.cache/huggingface` in your home folder.
 
 ## Credits
 

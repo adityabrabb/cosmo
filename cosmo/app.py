@@ -4,14 +4,13 @@ Three threads share the work. _listen never stops hearing, even while the
 agent works or the voice speaks. _work runs one request at a time. _tick
 handles approvals, spoken progress and the pill.
 """
-import ctypes
 import os
 import queue
 import threading
 import time
 import traceback
 
-import lean                     # before NumPy
+import lean                     # noqa: F401, before NumPy
 import numpy as np
 
 import approval
@@ -22,6 +21,7 @@ from agents import (choices, choose_agent, installed, make_agent,
                     obstacle, save_agent)
 from desk import Desk
 from echo import EchoGate
+from here import part
 from pill import Pill
 from speech import (Microphone, Segmenter, Transcriber, after_name,
                     has_model, is_correction, is_finished, is_no, is_nod,
@@ -30,8 +30,7 @@ from speech import (Microphone, Segmenter, Transcriber, after_name,
                     wanted_model)
 from voice import Speaker
 
-TIMED_OUT = 0x102
-INFORMATION = 0x40
+process = part("process")
 
 
 class App:
@@ -175,7 +174,7 @@ class App:
       self.agent.start()
       self.desk.start()
       self.speaker = Speaker(self.log)
-      lean.calm_gpu()
+      process.calm_gpu()
       # ----- While he waits for his name, not even a fragment is written down
       transcriber = Transcriber(
          lambda text: self.standby or self.log(text),
@@ -186,7 +185,7 @@ class App:
       self.mic_seen = self.mic_opened = time.monotonic()
       self._thread(self._work)
       self._thread(self._tick)
-      lean.release_memory()
+      process.release_memory()
       self.ready = True
       self.log("ready")
       segmenter = Segmenter()
@@ -320,7 +319,7 @@ class App:
       self.mic_problem = "" if found else "I can't find a microphone"
 
    def _check_sound(self, block):
-      """Purpose: notice a microphone that Windows keeps silent.
+      """Purpose: notice a microphone that the system keeps silent.
       Even a quiet room has some hiss; a blocked microphone has none.
       """
       self.mic_seen = time.monotonic()
@@ -768,22 +767,9 @@ class App:
          self.pill.show(*state)
 
 
-def only_one() -> bool:
-   """Purpose: tell whether no other Cosmo is open, and claim the place.
-   One that is just closing gets a few seconds to finish.
-   """
-   kernel32 = ctypes.WinDLL("kernel32")
-   kernel32.CreateMutexW.restype = ctypes.c_void_p
-   kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-   place = kernel32.CreateMutexW(None, False, "Local\\CosmoVoice")
-   return kernel32.WaitForSingleObject(place, C.CLOSING_MS) != TIMED_OUT
-
-
 if __name__ == "__main__":
-   if not only_one():
-      ctypes.windll.user32.MessageBoxW(
-         None, "Cosmo is already running. Look for the little dragon.",
-         "Cosmo", INFORMATION)
+   if not process.only_one():
+      process.tell("Cosmo is already running. Look for the little dragon.")
       os._exit(0)
    App().run()
    # ----- Everything is closed by now. A normal exit can hang or crash in

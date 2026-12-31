@@ -4,7 +4,6 @@ Usage: python tests/test_ui.py
 It opens its own small window for about 20 seconds, so leave the mouse
 and keyboard alone. Nothing leaves the PC.
 """
-import subprocess
 import sys
 import tempfile
 import threading
@@ -14,38 +13,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
 import approval
 import constants as C
+import forms
 import pc_ui
 from quick_tools import focus, windows
 
 TITLE = "Cosmo test form"
-FORM = """
-Add-Type -AssemblyName System.Windows.Forms
-$form = New-Object Windows.Forms.Form -Property @{Text='%s'; Width=520
-   Height=420}
-$panel = New-Object Windows.Forms.FlowLayoutPanel -Property @{Dock='Fill'}
-$form.Controls.Add($panel)
-$note = New-Object Windows.Forms.Label -Property @{Text='Nothing yet'
-   Width=400}
-$panel.Controls.Add($note)
-foreach ($name in 'Save','Delete all','Copy','Copy','Ask me') {
-   $b = New-Object Windows.Forms.Button -Property @{Text=$name; Width=90}
-   if ($name -eq 'Ask me') {
-      $b.Add_Click({ [void][Windows.Forms.MessageBox]::Show($form,
-         'This will erase your notes', 'Question', 'OKCancel') })
-   } else { $b.Add_Click({ $note.Text = 'Pressed ' + $this.Text }) }
-   $panel.Controls.Add($b) }
-$tick = New-Object Windows.Forms.CheckBox -Property @{Text='Dark mode'}
-$panel.Controls.Add($tick)
-foreach ($name in 'Title','Search songs','Secret') {
-   $box = New-Object Windows.Forms.TextBox -Property @{Width=400
-      AccessibleName=$name}
-   if ($name -eq 'Title') { $box.Text = 'my old draft' }
-   if ($name -eq 'Secret') { $box.UseSystemPasswordChar = $true }
-   $box.Add_KeyDown({ if ($_.KeyCode -eq 'Return') {
-      $note.Text = 'Entered ' + $this.Text; $_.SuppressKeyPress = $true } })
-   $panel.Controls.Add($box) }
-[void]$form.ShowDialog()
-"""
 failures = []
 questions = []
 reply = {"yes": False}
@@ -69,12 +41,17 @@ def user():
       time.sleep(0.05)
 
 
+def opened(title: str) -> bool:
+   """Purpose: look for a window; a Mac adds its program to the title."""
+   return any(name.startswith(title) for name in windows().values())
+
+
 def run(tool, *inputs, yes=False, **more) -> tuple:
    """Purpose: call a tool; return its text, whether it asked, seconds."""
    reply["yes"] = yes
    # ----- The dialog's title is Question
-   if "Question" not in windows().values():
-      focus(next(w for w, t in windows().items() if t == TITLE))
+   if not opened("Question"):
+      focus(next(w for w, t in windows().items() if t.startswith(TITLE)))
    asked, began = len(questions), time.monotonic()
    try:
       text = tool(*inputs, **more)
@@ -91,14 +68,12 @@ def main() -> int:
    # ----- PowerShell shows the form, but it is no command line
    C.TERMINALS = set()
    threading.Thread(target=user, daemon=True).start()
-   form = subprocess.Popen(
-      ["powershell", "-NoProfile", "-Command", FORM % TITLE],
-      creationflags=subprocess.CREATE_NO_WINDOW)
+   form = forms.form(TITLE)
    try:
       deadline = time.monotonic() + 15
-      while TITLE not in windows().values() and time.monotonic() < deadline:
+      while not opened(TITLE) and time.monotonic() < deadline:
          time.sleep(0.2)
-      focus(next(w for w, t in windows().items() if t == TITLE))
+      focus(next(w for w, t in windows().items() if t.startswith(TITLE)))
       text, _, took = run(pc_ui.read_window)
       check("reads the window", "button: Save" in text
             and "(password)" in text, text)

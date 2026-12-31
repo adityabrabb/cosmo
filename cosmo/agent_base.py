@@ -4,13 +4,16 @@ import json
 import re
 import shutil
 import socket
-import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 
 import constants as C
+from here import part
+
+process = part("process")
+end_tree, HIDDEN = process.end_tree, process.HIDDEN
 
 BLOCKED = re.compile(r"session is currently \w+"
                      r'|"(state|status)":\s*"(paused|terminated|editing|'
@@ -195,21 +198,9 @@ def program(name: str) -> list:
    return [target] if target.lower().endswith(".exe") else ["node", target]
 
 
-def end_tree(process):
-   """Purpose: end a process this app started, and its children."""
-   if process and process.poll() is None:
-      subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
-                     capture_output=True,
-                     creationflags=subprocess.CREATE_NO_WINDOW)
-      process.wait()
-
-
 def deskdive_running() -> bool:
    """Purpose: tell whether any DeskDive process is open."""
-   found = subprocess.run(
-      ["tasklist", "/FI", "IMAGENAME eq deskdive.exe"], text=True,
-      capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
-   return "deskdive.exe" in found.stdout
+   return process.is_running(C.DESKDIVE_EXE.name)
 
 
 def wait_for_deskdive_exit():

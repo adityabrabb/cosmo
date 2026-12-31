@@ -9,8 +9,10 @@ import tkinter as tk
 import numpy as np
 
 import constants as C
-import layered
+from here import part
 from mark import Mark
+
+picture = part("picture")
 
 
 class Pill:
@@ -29,30 +31,25 @@ class Pill:
       self.moved = False
       self.hovered = -C.HOVER_SECONDS    # when the mouse was last on him
       self.inside = False
-      self.scale = layered.sharp_scale()
+      self.scale = picture.sharp_scale()
       width, height = (round(side*self.scale) for side in C.BUDDY_SIZE)
-      self.canvas = layered.Canvas(width, height)
-      self.fonts = [layered.font(name, round(size*self.scale), weight)
+      self.canvas = picture.Canvas(width, height)
+      self.fonts = [picture.font(name, round(size*self.scale), weight)
                     for name, size, weight in C.BUBBLE_FONTS]
       self.drawings = np.load(C.APP_DIR/"bloo.npz")
       self.ready = {}           # drawings already in the right size
-      self.root = tk.Tk()
-      self.root.title("Cosmo")
-      self.root.overrideredirect(True)
-      self.root.attributes("-topmost", True)
-      right, bottom = (round(gap*self.scale) for gap in C.BUDDY_GAP)
-      left = self.root.winfo_screenwidth() - width - right
-      top = self.root.winfo_screenheight() - height - bottom
-      self.root.geometry(f"{width}x{height}+{left}+{top}")
-      self.root.update_idletasks()
-      self.window = int(self.root.wm_frame(), 16)
-      layered.make_layered(self.window)
-      self.root.bind("<ButtonPress-1>", self._press)
-      self.root.bind("<B1-Motion>", self._drag)
-      self.root.bind("<ButtonRelease-1>", self._release)
-      self.root.bind("<ButtonRelease-3>", self._menu)
-      self.root.bind("<Enter>", lambda event: self._point(True))
-      self.root.bind("<Leave>", lambda event: self._point(False))
+      self.glass = picture.Glass("Cosmo")
+      self.root, top = self.glass.root, self.glass.top
+      gaps = (round(gap*self.scale) for gap in C.BUDDY_GAP)
+      right, bottom = (end - gap for end, gap in zip(self.glass.screen(),
+                                                     gaps))
+      self.glass.place(right - width, bottom - height, width, height)
+      top.bind("<ButtonPress-1>", self._press)
+      top.bind("<B1-Motion>", self._drag)
+      top.bind("<ButtonRelease-1>", self._release)
+      top.bind(f"<ButtonRelease-{picture.RIGHT_BUTTON}>", self._menu)
+      top.bind("<Enter>", lambda event: self._point(True))
+      top.bind("<Leave>", lambda event: self._point(False))
       self.mark = Mark(self.root, self.scale)
       self.drawn = None
       self._apply("starting", "Loading my ears and voice", "")
@@ -67,8 +64,8 @@ class Pill:
    def _press(self, event):
       """Purpose: remember where a click or drag began."""
       self.moved = False
-      self.grab = (event.x_root, event.y_root, self.root.winfo_x(),
-                   self.root.winfo_y())
+      self.grab = (event.x_root, event.y_root, self.glass.top.winfo_x(),
+                   self.glass.top.winfo_y())
 
    def _drag(self, event):
       """Purpose: move him with the mouse."""
@@ -76,22 +73,23 @@ class Pill:
       down = event.y_root - self.grab[1]
       if self.moved or abs(across) + abs(down) > 4:
          self.moved = True
-         self.root.geometry(f"+{self.grab[2] + across}+{self.grab[3] + down}")
+         self.glass.top.geometry(
+            f"+{self.grab[2] + across}+{self.grab[3] + down}")
 
    def _release(self, event):
       """Purpose: a click on the X closes, any other click mutes."""
       left, top, right, bottom = self._place(C.BUBBLE_CLOSE)
       if self.moved:
          return
-      if (self.drawn[1] and left <= event.x <= right
-            and top <= event.y <= bottom):
+      if (self.drawn[1] and left <= event.x*self.glass.unit <= right
+            and top <= event.y*self.glass.unit <= bottom):
          self.on_close()
       else:
          self.on_mute()
 
    def _menu(self, event):
       """Purpose: let the user pick which AI answers."""
-      menu = tk.Menu(self.root, tearoff=False)
+      menu = tk.Menu(self.glass.top, tearoff=False)
       menu.add_command(label="Which AI answers?", state="disabled")
       menu.ticks = []           # tkinter forgets ticks nobody holds
       for name, in_use, action in self.agents():
@@ -152,13 +150,13 @@ class Pill:
       self.drawn = look
       self.canvas.pixels[:] = self.bubble if look[1] else 0
       self._blend(look[0], (C.BUDDY_LEFT, 0), C.BUDDY_ZOOM)
-      self.canvas.show(self.window)
+      self.glass.show(self.canvas)
 
    def _blend(self, name: str, corner: tuple, zoom: float):
       """Purpose: lay one drawing over the picture so far."""
       if name not in self.ready:
-         self.ready[name] = layered.resized(self.drawings[name],
-                                            self.scale*zoom)
+         self.ready[name] = resized(self.drawings[name],
+                                    self.scale*zoom)
       new = self.ready[name]
       left, top = self._place(corner)
       area = self.canvas.pixels[top:top + new.shape[0],
@@ -184,3 +182,21 @@ class Pill:
       self._draw()
       self.mark.check()
       self.root.after(C.POLL_MS, self._poll)
+
+
+def resized(drawing: np.ndarray, scale: float) -> np.ndarray:
+   """Purpose: shrink a picture smoothly, averaging what each pixel covers.
+   Returns blue, green, red, alpha with the colours scaled by alpha.
+   """
+   data = drawing.astype(np.float32)
+   data[..., :3] *= data[..., 3:]/255
+   for axis in (0, 1):
+      old = data.shape[axis]
+      new = round(old*scale)
+      edges = np.linspace(0, old, new + 1)
+      cells = np.arange(old)
+      cover = np.clip(np.minimum(edges[1:, None], cells + 1)
+                      - np.maximum(edges[:-1, None], cells), 0, None)
+      cover /= cover.sum(axis=1, keepdims=True)
+      data = np.moveaxis(np.tensordot(cover, data, (1, axis)), 0, axis)
+   return np.round(data[..., [2, 1, 0, 3]]).astype(np.uint8)
