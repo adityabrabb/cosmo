@@ -96,7 +96,7 @@ for the offline model, the new AI is told what you just talked about.
 | AI | `agent =` | Speed | Tested |
 | --- | --- | --- | --- |
 | Claude Code | `"claude"` | Fastest, because it stays open | By voice |
-| Codex | `"codex"` | Some seconds more per request | By voice; right after a chat it may answer a nearby video |
+| Codex | `"codex"` | Some seconds more per request | By voice |
 | OpenCode | `"opencode"` | Some seconds more per request | Questions and tools, with a local model |
 | Offline | `"local"` | About 2 seconds on a 4 GB graphics card | By voice, with the internet blocked |
 | Anything else | `"custom"` | Depends on the agent | Passing prompts and replies |
@@ -206,7 +206,8 @@ when you are not using it.
   Where buttons have no names, as in games and some drawing apps, he needs a
   screenshot for each action, which is slower.
 - Claude Code takes new speech into the job it is doing. Other agents finish
-  first, unless you say "stop" or "no wait".
+  first, unless you say "stop" or "no wait". While they work in a noisy room,
+  say his name, or he takes your words for part of the noise.
 - His voice gets no louder than 70% volume would make it, because louder
   speakers leak into the microphone.
 - The speech model needs about 1 GB of graphics memory, the offline AI about

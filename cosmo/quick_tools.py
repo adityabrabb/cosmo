@@ -83,7 +83,8 @@ def focus(window) -> bool:
    tap(UNUSED_KEY)
    user32.SetForegroundWindow(handle)
    return bool(wait_until(
-      lambda: user32.GetForegroundWindow() == window, 1.0))
+      lambda: user32.GetForegroundWindow() == window,
+      C.FOCUS_SECONDS))
 
 
 def wait_until(test, seconds: float):

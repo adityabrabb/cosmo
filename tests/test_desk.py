@@ -3,12 +3,15 @@
 Usage: python tests/test_desk.py
 Silent, opens and presses nothing, and may run beside an open Cosmo.
 """
+import queue
 import sys
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).parent.parent/"cosmo"))
+import approval
 import constants as C
 import desk
 import quick_tools
@@ -106,6 +109,70 @@ def test_memory():
          and "windows" not in agent.history(), agent.history())
 
 
+def test_requests():
+   """Purpose: check progress and changed requests, without an agent."""
+   app = App.__new__(App)
+   spoken = []
+   app.speaker = SimpleNamespace(
+      speaking=False, ended=0.0, clean=False, prepare=lambda: None,
+      is_echo=lambda *_: False, is_asking=lambda: False,
+      take_cut_off=lambda: None, hush=lambda: None,
+      say=lambda text, *_: spoken.append(text))
+   app.log = lambda text: None
+   app._show = app._look_for_question = app._requested = lambda: None
+   app._about = lambda: ""
+   app.closing, app.requests = threading.Event(), queue.Queue()
+   app.asking, app.next_agent, app.told = {}, "", ""
+   app.standby = app.noisy = app.called = app.chatting = app.hearing = False
+   app.chatted = app.begun = 0.0
+   app.filled, app.fillers, app.echoes = True, 0, 0
+   app.agent = BaseAgent(print)
+
+   def turn(text: str) -> str:
+      """Purpose: work long, and end on words that were progress too."""
+      app.agent.calls = 1
+      app.agent.progress = "It is open."
+      time.sleep(0.8)
+      return app.agent.progress
+   app.agent._turn = turn
+   before, C.PROGRESS_FIRST_SECONDS = C.PROGRESS_FIRST_SECONDS, 0.1
+   for work in (app._work, app._tick):
+      threading.Thread(target=work, daemon=True).start()
+   app.requests.put("Open it.")
+   time.sleep(1.5)
+   C.PROGRESS_FIRST_SECONDS = before
+   check("an answer is said once", spoken.count("It is open.") == 1, spoken)
+   app.closing.set()
+   app.requests.put(None)
+   time.sleep(0.3)
+
+   app.next_agent = "codex"
+   app.requests.put("Play a song.")
+   app._cancel()
+   check("'stop' keeps a wanted switch", app.requests.get_nowait() == ""
+         and app.requests.empty())
+   app.next_agent = ""
+   app.chatting, app.chatted = True, time.monotonic()
+   app.current = f"{C.CHATTING}Tell me a joke."
+   app.agent.busy.set()
+   noted, approval.note_heard = approval.note_heard, lambda text: None
+   app._heard("No wait, tell me a story.")
+   approval.note_heard = noted
+   request = app.requests.get_nowait()
+   check("a correction stays in the conversation",
+         request.startswith(C.CHATTING) and request.count(C.CHATTING) == 1
+         and request.endswith("No wait, tell me a story."), request)
+   app.noisy = True
+   app.requests.put("Today I brought you a platform.")
+   approval.note_heard = lambda text: None
+   app._heard("Do not forget to share this with a friend.")
+   app._heard(f"Hey {C.NAME}, open Chrome.")
+   approval.note_heard = noted
+   request = app.requests.get_nowait()
+   check("a call does not wait behind a video", "Chrome" in request
+         and app.requests.qsize() == 1, request)
+
+
 if __name__ == "__main__":
    quick_tools.apps = SimpleNamespace(ids=dict.fromkeys(APPS, ""))
    real = quick_tools.windows, desk.tabs_of
@@ -113,6 +180,7 @@ if __name__ == "__main__":
    test_names(desk.Desk())
    test_halves()
    test_memory()
+   test_requests()
    quick_tools.windows, desk.tabs_of = real
    begun = time.perf_counter()
    note = desk.Desk().about()

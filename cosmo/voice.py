@@ -22,7 +22,8 @@ class Speaker:
    def __init__(self, log):
       self.log = log
       self.lines = queue.Queue()
-      self.cancelled = threading.Event()
+      self.hushes = 0              # times he was told to fall silent
+      self.turn = 0                # how many of them this line came after
       self.playing = threading.Event()   # cleared while on hold
       self.playing.set()
       self.pending = 0
@@ -51,30 +52,35 @@ class Speaker:
       """Purpose: tell whether anything is being or will be spoken."""
       return self.pending > 0
 
+   @property
+   def cancelled(self) -> bool:
+      """Purpose: tell whether the present line was hushed."""
+      return self.turn != self.hushes
+
    def say(self, text: str, reply=False, first=True):
       """Purpose: queue a line and return at once.
       A reply may come in parts; first marks where a new one begins.
       """
       with self.lock:
          self.pending += 1
-      self.lines.put((text, reply, first))
+         self.lines.put((text, reply, first, self.hushes))
 
    def prepare(self):
       """Purpose: open the speaker now, because a reply is coming."""
-      self.lines.put(("", False, False))
+      self.lines.put(("", False, False, self.hushes))
 
    def hush(self):
       """Purpose: stop speaking now and drop what was queued.
-      What was heard of a reply is kept, so the agent can be told.
+      What is said from here on counts again, even before the present line
+      has ended. What was heard of a reply is kept, to tell the agent.
       """
       with self.lock:
-         if self.pending and not self.cancelled.is_set():
-            waiting = [line[1] for line in list(self.lines.queue)]
-            if self.reply:
-               self.cut_off = self.heard
-            elif any(waiting):
-               self.cut_off = ""
-            self.cancelled.set()
+         if self.reply and not self.cancelled:
+            self.cut_off = self.heard
+         elif any(reply and turn == self.hushes for _, reply, _, turn
+                  in list(self.lines.queue)):
+            self.cut_off = ""
+         self.hushes += 1
       self.playing.set()
 
    def take_cut_off(self):
@@ -145,7 +151,7 @@ class Speaker:
       self._load()
       while True:
          try:
-            text, reply, first = self.lines.get(
+            text, reply, first, turn = self.lines.get(
                timeout=C.SPEAKER_SECONDS if self.output else None)
          except queue.Empty:
             self._close()
@@ -154,7 +160,8 @@ class Speaker:
             if not text:
                self._open()
                continue
-            if not self.cancelled.is_set():
+            self.turn = turn
+            if not self.cancelled:
                self.said_before = self.said
                self.said = text
                self.reply = reply
@@ -172,8 +179,6 @@ class Speaker:
             self.pending -= 1
             self.reply = False
             self.ended = time.monotonic()
-            if not self.pending:
-               self.cancelled.clear()
       # end for ever
 
    def _open(self):
@@ -215,13 +220,13 @@ class Speaker:
    def _speak(self, text: str):
       """Purpose: play one line."""
       self._load()
-      if self.engine and not self.cancelled.is_set():
+      if self.engine and not self.cancelled:
          begun = time.monotonic()
          self._limit()
          self._open()
          self._play(speech(self.engine, text))
          self.problem = ""
-         how = "was cut off" if self.cancelled.is_set() else "spoke"
+         how = "was cut off" if self.cancelled else "spoke"
          self.log(f"{how} after {time.monotonic() - begun:.1f}s")
 
    def _play(self, chunks):
@@ -231,9 +236,9 @@ class Speaker:
          words = words.split()
          for start in range(0, len(audio), STEP):
             while not self.playing.wait(0.05):
-               if self.cancelled.is_set():
+               if self.cancelled:
                   break
-            if self.cancelled.is_set():
+            if self.cancelled:
                # ----- Drop what the speaker still holds, for silence at once
                self.output.abort()
                self.output.start()

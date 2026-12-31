@@ -60,6 +60,7 @@ class App:
       self.replaced = False     # the user has corrected that request
       self.asking = {}          # the approval question now open
       self.last_reply = ""
+      self.told = ""            # the last progress of this request
       self.talked = -C.TALK_SECONDS     # when the user was last heard
       self.shown = None
       self.microphone = Microphone()
@@ -132,7 +133,6 @@ class App:
       self.log("asked to quit")
       self._cancel()
       self.speaker.hush()
-      self.speaker.finish(1)
       self.speaker.say("Goodbye.")
       self.speaker.finish(C.GOODBYE_SECONDS)
       self.close()
@@ -433,15 +433,24 @@ class App:
          # ----- "Open the... no wait" arrives as two sentences
          self.replaced = True
          self._cancel()
+         mark = C.CHATTING if self.in_chat else ""
          self.requests.put(
-            f"(I just cancelled my request {self.current!r}. Do only what "
-            f"I say next.) {text}")
+            f"{mark}(I just cancelled my request "
+            f"{C.MARKS.sub('', self.current)!r}. Do only what I say next.) "
+            f"{text}")
       else:
          request = self._cut_off() + request
          if self.agent.steer(request):
             self.log("  passed on mid-job")
+         elif self.noisy and called is None:
+            # ----- A video talks faster than an agent answers, and a call
+            # ----- by name would wait behind all of it
+            self.log("  not kept: busy, and the room is noisy")
          else:
-            self.requests.put(request)
+            # ----- What waits may be the noise from before it was known
+            waiting = self._take_waiting() if self.noisy else []
+            for text in (request, *waiting):
+               self.requests.put(text)
 
    def _cut_off(self) -> str:
       """Purpose: tell the agent how much of its last reply was heard."""
@@ -463,10 +472,20 @@ class App:
       self.log("called by name")
       return text
 
+   def _take_waiting(self) -> list:
+      """Purpose: empty the queue and return what was in it."""
+      waiting = []
+      try:
+         while True:
+            waiting.append(self.requests.get_nowait())
+      except queue.Empty:
+         return waiting
+
    def _cancel(self):
       """Purpose: stop the running request and drop waiting ones."""
-      while not self.requests.empty():
-         self.requests.get_nowait()
+      self._take_waiting()
+      if self.next_agent:
+         self.requests.put("")  # that switch is still wanted
       self._answer(False)
       self.agent.interrupt()
 
@@ -495,6 +514,7 @@ class App:
             continue
          self.current = text
          self.replaced = False
+         self.told = ""
          self.begun = begun = time.monotonic()
          self.filled = False
          self.expected = self.in_chat or self.called
@@ -519,8 +539,8 @@ class App:
          if self.replaced:
             self.log("cancelled for a correction")
             continue
-         if self.agent.delivered:
-            self.called = False
+         if self.agent.delivered or reply == self.told:
+            self.called = False    # it was already said
          else:
             self._speak(reply)
          # ----- Logged last, so a reader finds everything in place
@@ -671,7 +691,6 @@ class App:
    # ----- Keeping the user informed
    def _tick(self):
       """Purpose: five times a second, look after approvals and progress."""
-      said = ""
       quiet_since = 0.0
       busy_since = 0.0
       while not self.closing.is_set():
@@ -684,17 +703,16 @@ class App:
             continue
          if not busy_since:
             busy_since = quiet_since = now
-            said = ""
          self._bridge()
          if self.speaking or self.asking or self.hearing:
             quiet_since = now
          elif now - busy_since > C.PROGRESS_FIRST_SECONDS:
-            news = self.agent.progress
-            if news and news != said and not is_ignore(news):
-               said = news
+            news = self.agent.progress.strip()
+            if news and news != self.told and not is_ignore(news):
+               self.told = news
                self.log(f"progress: {news!r}")
                if not self.agent.STREAMS:     # else it was said at once
-                  self.speaker.say(news)
+                  self._speak_part(news, True)
             elif now - quiet_since > C.PROGRESS_SILENCE_SECONDS:
                self.log("progress: still working")
                self.speaker.say("Still working on it.")

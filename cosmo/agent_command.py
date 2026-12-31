@@ -7,6 +7,7 @@ import threading
 import constants as C
 from agent_base import (BaseAgent, end_tree, mcp_servers, program,
                         wait_for_deskdive_exit)
+from speech import after_name
 
 STOPPED = "Okay, stopped."
 # ----- No shell, no second way to control the PC, no slow extras
@@ -96,6 +97,14 @@ class CodexAgent(CommandAgent):
 
    NAME = "codex"
    counted = 0                  # tokens this session had used before
+
+   def ask(self, text: str, about: str = "") -> str:
+      """Purpose: answer, after a reminder that others may be speaking.
+      Called by name, there is no doubt who is meant.
+      """
+      if C.CALLED not in text and after_name(C.MARKS.sub("", text)) is None:
+         about += C.WHO_SPEAKS
+      return super().ask(text, about)
 
    def command(self, text: str) -> tuple:
       """Purpose: build a Codex run without shell access."""
