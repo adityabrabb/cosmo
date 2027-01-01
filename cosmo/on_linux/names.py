@@ -22,10 +22,12 @@ GUARDS = {"polkit-gnome-authentication-agent-1",
           "lxpolkit", "mate-polkit", "gcr-prompter", "kwalletd5",
           "kwalletd6", "pinentry", "pinentry-gtk-2", "pinentry-gnome3",
           "pinentry-qt", "ksshaskpass", "ssh-askpass", "light-locker",
-          "kscreenlocker_greet", "xscreensaver"}
+          "kscreenlocker_greet", "xscreensaver",
+          "hyprpolkitagent", "swaylock", "hyprlock"}
 # ----- They ask for permissions; some also choose files
 PORTALS = {"xdg-desktop-portal", "xdg-desktop-portal-gnome",
            "xdg-desktop-portal-gtk", "xdg-desktop-portal-kde",
+           "xdg-desktop-portal-hyprland", "hyprland-share-picker",
            "org.freedesktop.impl.portal.desktop.kde",
            "org.freedesktop.impl.portal.desktop.gnome",
            "org.freedesktop.impl.portal.desktop.gtk"}

@@ -83,6 +83,11 @@ python=$(find_python) ||
    stop 'No Python 3.11 or newer with tkinter was found.' "$packages"
 if [[ $system == Linux* ]]; then
    missing=$(missing_libraries "$python")
+   # ----- Sway and Hyprland leave screenshots to this program
+   if [[ -n ${SWAYSOCK:-}${HYPRLAND_INSTANCE_SIGNATURE:-} ]] &&
+         ! command -v grim >/dev/null; then
+      missing+=${missing:+$'\n'}'grim (the package has the same name)'
+   fi
    [[ -z $missing ]] || stop "Missing:" "$missing" "$packages"
 fi
 

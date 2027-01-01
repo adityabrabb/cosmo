@@ -14,15 +14,17 @@ jobs:
           python3-venv python3-gi gir1.2-gtk-3.0 xvfb openbox picom
           at-spi2-core dbus-x11 pulseaudio pulseaudio-utils libglib2.0-bin
           libxtst6 xdg-utils x11-xserver-utils gnome-calculator
-          fonts-noto-core
+          fonts-noto-core sway xwayland grim
       - run: bash install.sh --no-icon
         env:
           PATH: /usr/bin:/bin
       - run: dbus-run-session -- xvfb-run -a -s "-screen 0 1600x900x24"
           bash tests/desktop.sh
+      - name: on Wayland
+        run: dbus-run-session -- bash tests/sway.sh look_sway.png
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: linux, path: look.png}
+        with: {name: linux, path: "look*.png"}
   mac:
     runs-on: macos-15
     timeout-minutes: 20

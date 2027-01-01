@@ -1,7 +1,7 @@
 """Purpose: see and move the windows of a Linux desktop.
 
-X11 has one way for all desktops. Wayland has none, so GNOME and KDE are
-each asked in their own way.
+X11 has one way for all desktops. Wayland has none, so each desktop is
+asked in its own way.
 """
 import importlib
 import os
@@ -21,22 +21,28 @@ BACK_SECONDS = 5
 SETTLE_SECONDS = 0.2         # for a program to notice what has changed
 ONLY_ON_WAYLAND = "org.kde."  # what KDE's programs put before their name
 MANAGERS = {"GNOME": "gnome", "KDE": "kde"}
+# ----- These say that they are there, whatever the desktop is called
+SMALL = {"SWAYSOCK": "sway", "HYPRLAND_INSTANCE_SIGNATURE": "hyprland"}
 OTHER = ("this Wayland desktop does not let programs see or use other "
-         "windows; GNOME, KDE and X11 sessions do")
+         "windows; GNOME, KDE, Sway, Hyprland and X11 do")
 
 
-def _manager():
-   """Purpose: return the module that knows this desktop's windows."""
+def _parts() -> tuple:
+   """Purpose: return the modules for this desktop's windows and keys."""
    if not ON_WAYLAND:
-      return importlib.import_module("on_linux.xorg")
-   here = os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
-   name = next((MANAGERS[name] for name in here if name in MANAGERS), "")
-   return name and importlib.import_module(f"on_linux.{name}")
+      names = "xorg", "keys"
+   elif small := next((SMALL[name] for name in SMALL if name in os.environ),
+                      ""):
+      names = small, "wlroots"
+   else:
+      here = os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
+      names = (next((MANAGERS[name] for name in here if name in MANAGERS),
+                    ""), "portal")
+   return tuple(name and importlib.import_module(f"on_linux.{name}")
+                for name in names)
 
 
-manager = _manager()
-keys = importlib.import_module(
-   "on_linux.portal" if ON_WAYLAND else "on_linux.keys")
+manager, keys = _parts()
 
 
 def need_windows():
@@ -141,11 +147,11 @@ def tap(*names: str):
 
 def type_text(text: str):
    """Purpose: type any letters, whatever the keyboard layout.
-   Wayland can only press keys that the keyboard has, so there a text with
-   other letters is pasted.
+   Where only keys that the keyboard has can be pressed, a text with other
+   letters is pasted.
    """
    wait_for_permit()
-   if ON_WAYLAND and not text.isascii():
+   if not keys.ANY_LETTER and not text.isascii():
       manager.lend(text)
       time.sleep(SETTLE_SECONDS)
       keys.tap(*(("control", "shift", "v")

@@ -35,7 +35,8 @@ You need one AI agent that is already signed in, or
 | Windows 10 and 11, 64-bit | Finished |
 | Linux with X11 | Beta, tested on Ubuntu 24.04 |
 | Linux with Wayland: GNOME 45 or newer, KDE Plasma 5.27 or newer | Beta, tested on GNOME 46 and 51, Plasma 5.27 and 6.8 |
-| Linux with another Wayland desktop, such as Sway or Hyprland | He hears, speaks and opens apps, files and web pages, but cannot see or use windows |
+| Linux with Sway or Hyprland | Beta, tested on Sway 1.9 |
+| Linux with another Wayland desktop | He hears, speaks and opens apps, files and web pages, but cannot see or use windows |
 | Mac with an Apple chip, macOS 14 or newer | Beta |
 
 ### Windows
@@ -66,7 +67,7 @@ A Mac asks for the microphone at the first start. Also turn on Cosmo in System
 Settings, Privacy & Security, under **Accessibility**, so that he can click
 and type, and under **Screen Recording** for screenshots.
 
-On Wayland, the desktop itself asks you once whether Cosmo may type and click,
+GNOME and KDE on Wayland ask you once whether Cosmo may type and click,
 and once whether he may take screenshots. In GNOME, turn on "Allow Remote
 Interaction" there. The installer also adds a small GNOME extension, because
 GNOME lets nothing else see and move windows: sign out and in again once after
@@ -236,9 +237,10 @@ when you are not using it.
 
 ## Good to know
 
-- On Wayland, letters that are not on a US keyboard, as in Hindi, are pasted:
-  they are on the clipboard for a second and a half, and then what you had
-  copied is back. On KDE only copied text comes back, not a copied picture.
+- In GNOME and KDE on Wayland, letters that are not on a US keyboard, as in
+  Hindi, are pasted: they are on the clipboard for a second and a half, and
+  then what you had copied is back. On KDE only copied text comes back, not a
+  copied picture.
 - On Plasma 5.27 with Wayland, KDE's own programs do not tell him the names of
   their buttons, so there he looks at the screen instead, which is slower.
 - NVIDIA speed-up is for Windows and 64-bit Intel or AMD Linux.

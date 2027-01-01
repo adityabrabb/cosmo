@@ -9,6 +9,7 @@ xtest = ctypes.CDLL("libXtst.so.6")
 KEYS = {"enter": 0xff0d, "backspace": 0xff08, "delete": 0xffff,
         "control": 0xffe3, "shift": 0xffe1, "a": 0x61, "space": 0x20,
         "insert": 0xff63, "v": 0x76}
+ANY_LETTER = True            # unused keys take those that it lacks
 CORE_KEYBOARD = 0x100
 CAPS_LOCK = 2
 ANY_SCREEN = -1

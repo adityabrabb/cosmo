@@ -39,7 +39,9 @@ Change a user's config only if they asked for it.
   the microphone on both. Windows does that itself.
 - On Linux, `desktop.py` asks `xorg.py`, `gnome.py` (with the extension in
   `gnome_extension/`) or `kde.py` about windows. `portal.py` types and clicks
-  on Wayland, `eyes.py` looks at the screen there, and `bus.py` is D-Bus.
+  for these two, and `bus.py` is D-Bus. `sway.py` and `hyprland.py` know
+  their windows, `wlroots.py` types and clicks there, and `wayland.py` is the
+  Wayland protocol. `eyes.py` looks at the screen on any Wayland desktop.
 - `pill.py` shows Bloo Dango through `picture.py`. His drawings are in
   `design/bloo.html`; run `design/bake.py` after changing one.
 - `agent_base.py` holds what all agents share. `agent_claude.py` keeps one
