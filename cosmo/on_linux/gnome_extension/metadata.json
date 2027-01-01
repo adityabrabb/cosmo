@@ -1,0 +1,7 @@
+{
+   "uuid": "cosmo-windows@adityabrabb.github.io",
+   "name": "Cosmo's windows",
+   "description": "Lets Cosmo list, switch, move and close windows when you ask for it, and paste letters that your keyboard lacks. It cannot type or click, and tells nobody what is in a window or on the clipboard.",
+   "url": "https://github.com/adityabrabb/cosmo",
+   "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

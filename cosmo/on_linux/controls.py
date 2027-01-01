@@ -7,12 +7,11 @@ import constants as C
 from control import (BUTTON, CHECKBOX, DOCUMENT, DROPDOWN, FIELD, ITEM, LINK,
                      MENU_ITEM, OPTION, TAB, TEXT, UNKNOWN)
 from control import Control as AnyControl
-from on_linux import atspi, desktop, x11
+from on_linux import atspi, desktop
 from on_linux.atspi import (ACTIVE, CHECKED, EDITABLE, ENABLED, FOCUSABLE,
                             FOCUSED, PRESSED, SELECTED, SENSITIVE, SHOWING,
                             ask, children, release, side, states, talking,
                             words)
-from on_linux.keys import click_at
 
 # ----- What things are, by AT-SPI's numbers
 CHECK_BOX, CHECK_MENU_ITEM, RADIO_BUTTON, RADIO_MENU_ITEM = 7, 8, 44, 45
@@ -32,18 +31,19 @@ CLICKABLE = {BUTTON, CHECKBOX, DROPDOWN, LINK, ITEM, MENU_ITEM, OPTION, TAB}
 CLICKS = ("click", "press", "activate", "jump", "open", "toggle", "select",
           "check", "uncheck")
 NAMELESS = "unnamed box"     # as many editors are
+FOCUS_SECONDS = 0.5
 ADDRESS_BARS = ("address and search bar", "enter address", "address bar")
 
 
 class Control(AnyControl):
    """Purpose: hold one control and what AT-SPI says about it."""
 
-   def __init__(self, thing, now: set, blocks: bool):
+   def __init__(self, thing, now: set, blocks: bool, corner=(0, 0)):
       """Purpose: read what there is to know about one thing.
       blocks: its program stops answering while a dialog it opened after
-      an action is there.
+      an action is there. corner: what to add to its place.
       """
-      self.thing = thing
+      self.thing, self.corner = thing, corner
       self.blocks = blocks and SHOWING in now
       self.role = ask("accessible_get_role", thing)
       self.name = name_of(thing, self.role)
@@ -73,11 +73,9 @@ class Control(AnyControl):
          if self.field:
             self.focus()
             return
-         if self.blocks and self.kind in (BUTTON, MENU_ITEM):
-            left, top, right, bottom = self.box() or (0, 0, 0, 0)
-            if right > left and bottom > top:
-               click_at((left + right)//2, (top + bottom)//2)
-               return
+         if (self.blocks and self.kind in (BUTTON, MENU_ITEM)
+               and self._by_hand()):
+            return
          with side(self.thing, "action") as action:
             count = ask("action_get_n_actions", action) if action else 0
             if count:
@@ -88,6 +86,28 @@ class Control(AnyControl):
                ask("action_do_action", action, best)
                return
          self._pick()
+
+   def _by_hand(self) -> bool:
+      """Purpose: press it as the user would; tell if that was possible."""
+      if desktop.ON_WAYLAND:
+         # ----- Programs have no mouse there, but a button takes a key
+         return self.kind == BUTTON and self._by_key()
+      left, top, right, bottom = self.box() or (0, 0, 0, 0)
+      if right <= left or bottom <= top:
+         return False
+      desktop.keys.click_at((left + right)//2, (top + bottom)//2)
+      return True
+
+   def _by_key(self) -> bool:
+      """Purpose: press a button with Space, once it has the keyboard."""
+      self.focus()
+      deadline = time.monotonic() + FOCUS_SECONDS
+      while FOCUSED not in states(self.thing):
+         if time.monotonic() > deadline:
+            return False
+         time.sleep(0.02)
+      desktop.tap("space")
+      return True
 
    def _pick(self):
       """Purpose: choose a tab or an item, which its parent does."""
@@ -127,7 +147,8 @@ class Control(AnyControl):
             if not found:
                return None
             box = found.contents
-            left, top = box.left, box.top
+            left = box.left + self.corner[0]
+            top = box.top + self.corner[1]
             right, bottom = left + box.width, top + box.height
             atspi.glib.g_free(found)
       except OSError:
@@ -174,6 +195,7 @@ class Reader:
       with talking():
          app, frame = find(window)
          self.blocks = bool(app) and is_gtk_3(app)
+         self.corner = desktop.manager.corner(window)
          try:
             for menu in menus(app) if app else ():
                try:
@@ -202,7 +224,7 @@ class Reader:
             now = states(child)
             if SHOWING not in now and not everything:
                continue
-            control = Control(child, now, self.blocks)
+            control = Control(child, now, self.blocks, self.corner)
             self.controls.append(control)
             self._walk(child, everything)
          except OSError:
@@ -213,12 +235,13 @@ class Reader:
 
 
 def find(window) -> tuple:
-   """Purpose: find the app and the window that belong to an X11 window.
-   AT-SPI does not know X11's numbers, so the title, the program and which
-   window is active must tell. Returns (None, None) if it takes no part.
+   """Purpose: find the app and the window that belong to a window.
+   AT-SPI does not know the desktop's numbers, so the title, the program and
+   which window is active must tell. Returns (None, None) if it takes no
+   part.
    """
    title = desktop.title_of(window)
-   number = (x11.look_up(window, "_NET_WM_PID") or [0])[0]
+   number = desktop.manager.process_of(window)
    in_front = window == desktop.front()
    best, app_found, found = 1, None, None
    everyone = atspi.tell("get_desktop", 0)

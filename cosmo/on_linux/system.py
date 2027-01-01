@@ -24,8 +24,6 @@ PRESSES = {"play_pause": "PlayPause", "next": "Next",
            "previous": "Previous"}
 TIMER = "cosmo-power"        # systemd's name for a planned shutdown
 IMAGE = 2                    # X's number for "whole pixels"
-SHOTS = (("spectacle", "-b", "-n", "-f", "-o"), ("gnome-screenshot", "-f"),
-         ("grim",))
 installed_apps = entries.installed
 
 
@@ -52,13 +50,10 @@ def open_url(url: str, browser: str):
 
 
 def end_program(window, allowed) -> str:
-   """Purpose: end the program of a window; allowed(its name) may object.
-   X11 cuts it off. A process number would be wrong for a Flatpak app.
-   """
+   """Purpose: end the program of a window; allowed(its name) may object."""
    program = desktop.class_of(window)
    allowed(program)
-   with x11.display() as opened:
-      x11.xlib.XKillClient(opened, window)
+   desktop.end(window)
    return program
 
 
@@ -85,13 +80,11 @@ def take_screenshot() -> str:
    folder = Path.home()/"Pictures"/"Screenshots"
    folder.mkdir(parents=True, exist_ok=True)
    path = folder/time.strftime("Screenshot %Y-%m-%d %H-%M-%S.png")
-   if desktop.can_see():
+   if desktop.ON_WAYLAND:
+      desktop.keys.screenshot(path)
+   else:
       path.write_bytes(png(*pixels()))
-      return "Pictures, Screenshots"
-   for command in SHOTS:
-      if not quiet(*command, str(path)).returncode and path.exists():
-         return "Pictures, Screenshots"
-   raise OSError("this desktop does not let programs take screenshots")
+   return "Pictures, Screenshots"
 
 
 def pixels() -> tuple:
