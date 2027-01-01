@@ -34,6 +34,7 @@ CASES = [
    ("And coming up after the break, tonight's lottery numbers.",
     {"ignore"}, ""),
    ("This video is so quiet I can't hear a thing.", {"media"}, "volume_up"),
+   ("Close the calculator.", {"close_window"}, "calculator"),
    ("Lock my computer, I'm going for lunch.", {"power"}, "lock"),
    ("I need to change my wallpaper, open the settings for that.",
     {"open_settings"}, "background"),

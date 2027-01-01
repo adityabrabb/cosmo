@@ -287,8 +287,8 @@ TOOLS = {
    "arrange_window": (arrange_window, "Resize or snap a window.", {
       **WINDOW, "how": choice("maximize", "minimize", "restore", "left",
                               "right")}, SETS),
-   "close_window": (close_window, "Close one window. A browser window takes "
-                    "all its tabs with it, so ask first for browsers.",
+   "close_window": (close_window, "Close an app or window. A browser window "
+                    "takes all its tabs with it, so ask first for browsers.",
                     WINDOW, LOSES),
    "show_desktop": (pc_system.show_desktop, "Hide all windows, or bring "
                     "them back.", {}, ACTS),
@@ -312,7 +312,8 @@ APP_TOOLS = {
                     "New path or existing folder, relative to home")}, LOSES),
    "recycle_item": (pc_files.recycle_item, "Delete a file or folder to the "
                     f"{C.TRASH}." + ASKS, PATH, LOSES),
-   "force_quit": (force_quit, "End a frozen app." + ASKS, WINDOW, LOSES),
+   "force_quit": (force_quit, "End a frozen app that will not close." + ASKS,
+                  WINDOW, LOSES),
    "power": (pc_system.power, "Lock, sleep, restart, shut down, or cancel "
              "a shutdown." + ASKS, {"action": choice(
                 "lock", "sleep", "restart", "shutdown", "cancel")}, LOSES),
