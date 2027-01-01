@@ -74,7 +74,8 @@ class Player:
          old = round((now - KEPT_SECONDS)*C.SAMPLE_RATE)
          while self.pieces and self.pieces[0][0] < old:
             self.pieces.popleft()
-      return np.pad(samples, ((lead, 0), (0, 0)))
+      silence = np.zeros((lead, *samples.shape[1:]), samples.dtype)
+      return np.concatenate([silence, samples])
 
    def _convert(self, samples: np.ndarray) -> np.ndarray:
       """Purpose: bring voice samples to the microphone's rate.
