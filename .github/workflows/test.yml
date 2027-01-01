@@ -42,9 +42,7 @@ jobs:
           ps -axo pid,etime,command | grep "cosmo/app.py" | grep -v grep
           head -3 .runtime/last_run.log; screencapture -x icon.png
           pkill -f cosmo/app.py
-          open -a "Google Chrome" https://www.wikipedia.org; sleep 25
-          .venv/bin/python -c "import sys; sys.path.insert(0, 'cosmo'); import quick_tools as q, pc_ui; print(q.list_windows()); print(pc_ui.read_window()[:900])"
-          screencapture -x chrome.png; true
+          true
       - if: always()
         continue-on-error: true
         run: |
@@ -53,7 +51,7 @@ jobs:
           SwitchAudioSource -a; SwitchAudioSource -s "BlackHole 2ch"; SwitchAudioSource -t input -s "BlackHole 2ch"
           osascript -e 'set volume output volume 100'
           .venv/bin/python -c "import sounddevice; print(sounddevice.query_devices())"
-          for i in 1 2 3; do .venv/bin/python -u tests/test_whole.py; done; true
+          for i in 1 2 3 4; do .venv/bin/python -u tests/inside_mac.py $i; done; true
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: mac, path: "*.png"}
+        with: {name: mac, path: "*.[pn][np][gz]"}

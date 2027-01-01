@@ -1,4 +1,6 @@
 """Purpose: open the microphone and the speaker that the Mac uses now."""
+import threading
+
 import objc
 import sounddevice
 
@@ -13,8 +15,59 @@ objc.loadBundle("AVFoundation", _kit, bundle_path=(
    "/System/Library/Frameworks/AVFoundation.framework"))
 
 
-def microphone(add):
-   """Purpose: prepare a stream from the default microphone.
+class Microphone:
+   """Purpose: hand over each block, and the same without what we play."""
+
+   def __init__(self, add):
+      self.add = add
+      self.cleaner = Cleaner()
+      self.lock = threading.Lock()
+      self.wanted = False
+      self.stream = sounddevice.InputStream(
+         samplerate=C.SAMPLE_RATE, channels=1, dtype="int16",
+         blocksize=round(C.SAMPLE_RATE*C.BLOCK_SECONDS),
+         callback=self._hear, finished_callback=self._ended)
+
+   def start(self):
+      """Purpose: begin to record."""
+      self.stream.start()
+      self.wanted = True
+
+   def _hear(self, data, *_):
+      """Purpose: hand over a block; its memory is used again."""
+      plain = data[:, 0].copy()
+      self.add(plain, self.cleaner.clean(plain))
+
+   def _ended(self):
+      """Purpose: go on if the Mac has ended the recording.
+      It does so now and then when a sound begins to play. This runs inside
+      the stream, which cannot be started from here.
+      """
+      if self.wanted:
+         threading.Thread(target=self._go_on, daemon=True).start()
+
+   def _go_on(self):
+      """Purpose: start the same stream again."""
+      with self.lock:
+         if not self.wanted or self.stream.active:
+            return
+         self.wanted = False       # to stop it ends it once more
+         try:
+            self.stream.stop()
+            self.stream.start()
+            self.wanted = True
+         except ERRORS:
+            pass                   # unplugged; the app looks for another
+
+   def close(self):
+      """Purpose: release the microphone."""
+      with self.lock:
+         self.wanted = False
+         self.stream.close()
+
+
+def microphone(add) -> Microphone:
+   """Purpose: prepare the default microphone.
    It calls add with each block, and the same without what this app plays.
    macOS hands over silence, without an error, if the user said no to it.
    """
@@ -22,16 +75,7 @@ def microphone(add):
    if allowed in REFUSED:
       raise OSError("the microphone is off for Cosmo in System Settings, "
                     "Privacy and Security, Microphone")
-   cleaner = Cleaner()
-
-   def callback(data, *_):
-      """Purpose: hand over a block; its memory is used again."""
-      plain = data[:, 0].copy()
-      add(plain, cleaner.clean(plain))
-
-   return sounddevice.InputStream(
-      samplerate=C.SAMPLE_RATE, channels=1, dtype="int16",
-      blocksize=round(C.SAMPLE_RATE*C.BLOCK_SECONDS), callback=callback)
+   return Microphone(add)
 
 
 class Speaker(sounddevice.OutputStream):
