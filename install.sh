@@ -155,8 +155,9 @@ elif [[ $icon == yes ]]; then
    <string>Cosmo can restart or shut down this Mac when you say so.</string>
 </dict></plist>
 END
-   printf '#!/bin/bash\nexport PATH=%q\nexec %q %q\n' "$PATH" \
-      "$root/.venv/bin/python" "$root/cosmo/app.py" \
+   # ----- macOS takes an app that is a script for an Intel one
+   printf '#!/bin/bash\nexport PATH=%q\nexec arch -%s %q %q\n' "$PATH" \
+      "$(uname -m)" "$root/.venv/bin/python" "$root/cosmo/app.py" \
       >"$app/Contents/MacOS/Cosmo"
    chmod +x "$app/Contents/MacOS/Cosmo"
    sips -s format icns cosmo/bloo.png \

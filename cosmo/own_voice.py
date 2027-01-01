@@ -16,8 +16,11 @@ import constants as C
 # ----- 22050 voice samples become 16000: 441 in for every 320 out
 IN, OUT = 441, 320
 REACH = 16                   # samples on each side that shape a new one
-LATE_SECONDS = 0.05          # if the clocks differ by more, set them anew
+# ----- A block can wait before it gets here, but cannot come too early. So
+# ----- the clocks differ if it is a little early, or very late
+EARLY_SECONDS, LATE_SECONDS = 0.02, 0.25
 KEPT_SECONDS = 3
+LEAD_SECONDS = 0.05          # of silence, before he begins to speak
 
 
 def _weights() -> np.ndarray:
@@ -50,24 +53,28 @@ class Player:
             (first, samples[:max(0, now - first)])
             for first, samples in self.pieces)
 
-   def add(self, samples: np.ndarray):
-      """Purpose: note samples handed to the speaker.
-      It plays them a little later; the remover finds out how much, up to
-      a third of a second.
+   def add(self, samples: np.ndarray) -> np.ndarray:
+      """Purpose: note samples for the speaker; return what it must play.
+      The remover finds out how much later the microphone hears them, up to
+      a third of a second. It must never hear them before they are noted,
+      so a moment of silence comes first.
       """
+      lead = 0
       with self.lock:
          now = time.monotonic()
          if self.ends < now:
             self.rest = np.zeros(2*REACH, np.float32)
             self.made, self.ends = 0, now
             self.first = round(now*C.SAMPLE_RATE)
-         self.ends += len(samples)/C.VOICE_RATE
+            lead = round(LEAD_SECONDS*C.VOICE_RATE)
+         self.ends += (lead + len(samples))/C.VOICE_RATE
          new = self._convert(samples)
          self.pieces.append((self.first + self.made, new))
          self.made += len(new)
          old = round((now - KEPT_SECONDS)*C.SAMPLE_RATE)
          while self.pieces and self.pieces[0][0] < old:
             self.pieces.popleft()
+      return np.pad(samples, ((lead, 0), (0, 0)))
 
    def _convert(self, samples: np.ndarray) -> np.ndarray:
       """Purpose: bring voice samples to the microphone's rate.
@@ -113,8 +120,10 @@ class Cleaner:
    def clean(self, block: np.ndarray) -> np.ndarray:
       """Purpose: return a block, just recorded, without our voice."""
       now = round(time.monotonic()*C.SAMPLE_RATE) - len(block)
-      # ----- Blocks arrive unevenly, but were recorded evenly
-      if abs(now - self.next) > LATE_SECONDS*C.SAMPLE_RATE:
+      # ----- Blocks arrive unevenly, but were recorded evenly. To set the
+      # ----- clock anew makes the remover start all over
+      late = (now - self.next)/C.SAMPLE_RATE
+      if not -EARLY_SECONDS <= late <= LATE_SECONDS:
          self.next = now
       played = player.between(self.next, len(block))
       self.next += len(block)

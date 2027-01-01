@@ -119,37 +119,21 @@ class Microphone:
       # ----- (block, the same without our voice, how loud that voice was)
       self.blocks = queue.Queue()
       self.echo_level = lambda: 0.0
-      self.clean = collections.deque(maxlen=3)
       self.stream = None
-      self.second = None
 
    def start(self):
       """Purpose: open the microphone. Side effect: starts recording."""
       sound = here.part("sound")
-      self.clean.clear()
       self.stream = sound.microphone(self._add)
       self.stream.start()
-      try:
-         self.second = sound.microphone(
-            lambda data, *_: self.clean.append(data[:, 0].copy()), True)
-         self.second.start()
-      except sound.ERRORS:
-         self.second = None        # interrupting then takes a louder voice
 
-   def _add(self, data, *_):
+   def _add(self, plain: np.ndarray, clean):
       """Purpose: queue a block, and the same moment without our voice."""
-      try:
-         clean = self.clean.popleft()
-      except IndexError:
-         clean = None
       # ----- Asked now: by the time the block is looked at, he may be silent
-      self.blocks.put((data[:, 0].copy(), clean, self.echo_level()))
+      self.blocks.put((plain, clean, self.echo_level()))
 
    def stop(self):
       """Purpose: release the microphone."""
-      second, self.second = self.second, None
-      if second:
-         second.close()
       if self.stream:
          self.stream.close()
          self.stream = None

@@ -17,6 +17,7 @@ pulse = ctypes.CDLL("libpulse-simple.so.0")
 PLAY, RECORD = 1, 2
 WHOLE, REAL = 3, 5           # numbers of 16 bits, or fractions of 32
 DEFAULT = 0xffffffff
+SAMPLE = 4                   # bytes of one real number
 SPEAKER_SECONDS = 0.15       # sound that waits in the speaker, at most
 
 
@@ -59,9 +60,9 @@ def connect(way: int, form: Format, sizes: Sizes) -> int:
 class Microphone:
    """Purpose: hand over what a microphone hears, block by block."""
 
-   def __init__(self, callback, clean: bool):
-      self.callback = callback
-      self.cleaner = Cleaner() if clean else None
+   def __init__(self, add):
+      self.add = add
+      self.cleaner = Cleaner()
       self.closing = threading.Event()
       self.thread = None
 
@@ -81,13 +82,11 @@ class Microphone:
       """Purpose: read until closed, or until the microphone is gone."""
       error = c_int()
       while not self.closing.is_set():
-         block = np.zeros((count, 1), np.int16)
+         block = np.zeros(count, np.int16)
          if pulse.pa_simple_read(stream, block.ctypes.data, block.nbytes,
                                  byref(error)) < 0:
             break
-         if self.cleaner:
-            block = self.cleaner.clean(block).reshape(-1, 1)
-         self.callback(block)
+         self.add(block, self.cleaner.clean(block))
       pulse.pa_simple_free(stream)
 
    def close(self):
@@ -102,15 +101,16 @@ class Speaker:
 
    def start(self):
       """Purpose: open the speaker."""
-      size = round(SPEAKER_SECONDS*C.VOICE_RATE)*4
+      size = round(SPEAKER_SECONDS*C.VOICE_RATE)*SAMPLE
+      # ----- It waits for the next sample when it has none. With 0 there,
+      # ----- it would run on, and drop what comes as too late
       self.stream = connect(PLAY, Format(REAL, C.VOICE_RATE, 1),
-                            Sizes(DEFAULT, size, 0, DEFAULT, DEFAULT))
+                            Sizes(DEFAULT, size, SAMPLE, DEFAULT, DEFAULT))
 
    def write(self, samples: np.ndarray):
       """Purpose: play samples; waits while enough are in line."""
-      samples = np.ascontiguousarray(samples, np.float32)
+      samples = np.ascontiguousarray(player.add(samples), np.float32)
       error = c_int()
-      player.add(samples)
       if pulse.pa_simple_write(self.stream, samples.ctypes.data,
                                samples.nbytes, byref(error)) < 0:
          raise OSError(f"the speaker is gone (error {error.value})")
@@ -128,11 +128,11 @@ class Speaker:
          pulse.pa_simple_free(stream)
 
 
-def microphone(callback, clean=False) -> Microphone:
+def microphone(add) -> Microphone:
    """Purpose: prepare a stream from the default microphone.
-   A clean one is without what this app plays.
+   It calls add with each block, and the same without what this app plays.
    """
-   return Microphone(callback, clean)
+   return Microphone(add)
 
 
 def speaker() -> Speaker:

@@ -87,7 +87,7 @@ def talk(app, clips: list):
       check("starts", said(r" ready\n", 300))
       time.sleep(1.5)
       start = say(0)
-      check("hears a request", said(r"heard: .*lighthouse", 20, start))
+      check("hears a request", said(r"heard: .*story", 20, start))
       check("answers", said("reply after", 20, start))
       time.sleep(4)
       text = C.LOG_FILE.read_text(encoding="utf-8")[start:]

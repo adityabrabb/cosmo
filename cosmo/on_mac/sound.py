@@ -13,21 +13,22 @@ objc.loadBundle("AVFoundation", _kit, bundle_path=(
    "/System/Library/Frameworks/AVFoundation.framework"))
 
 
-def microphone(callback, clean=False):
+def microphone(add):
    """Purpose: prepare a stream from the default microphone.
-   A clean one is without what this app plays.
+   It calls add with each block, and the same without what this app plays.
    macOS hands over silence, without an error, if the user said no to it.
    """
    allowed = _kit["AVCaptureDevice"].authorizationStatusForMediaType_(AUDIO)
    if allowed in REFUSED:
       raise OSError("the microphone is off for Cosmo in System Settings, "
                     "Privacy and Security, Microphone")
-   if clean:
-      cleaner, plain = Cleaner(), callback
+   cleaner = Cleaner()
 
-      def callback(data, *_):
-         """Purpose: clean a block before handing it over."""
-         plain(cleaner.clean(data).reshape(-1, 1))
+   def callback(data, *_):
+      """Purpose: hand over a block; its memory is used again."""
+      plain = data[:, 0].copy()
+      add(plain, cleaner.clean(plain))
+
    return sounddevice.InputStream(
       samplerate=C.SAMPLE_RATE, channels=1, dtype="int16",
       blocksize=round(C.SAMPLE_RATE*C.BLOCK_SECONDS), callback=callback)
@@ -38,8 +39,7 @@ class Speaker(sounddevice.OutputStream):
 
    def write(self, samples):
       """Purpose: play samples; waits while enough are in line."""
-      player.add(samples)
-      return super().write(samples)
+      return super().write(player.add(samples))
 
    def abort(self):
       """Purpose: fall silent at once; start goes on."""
