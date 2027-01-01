@@ -17,7 +17,7 @@ import constants as C
 IN, OUT = 441, 320
 REACH = 16                   # samples on each side that shape a new one
 # ----- A block can wait before it gets here, but cannot come too early. So
-# ----- the clocks differ if it is a little early, or very late
+# ----- some sound was lost if it is a little early, or very late
 EARLY_SECONDS, LATE_SECONDS = 0.02, 0.25
 KEPT_SECONDS = 3
 LEAD_SECONDS = 0.05          # of silence, before he begins to speak
@@ -118,13 +118,17 @@ class Cleaner:
          noise_suppression=False, auto_gain_control=False)
       self.next = 0              # the number of the next block's first sample
 
-   def clean(self, block: np.ndarray) -> np.ndarray:
-      """Purpose: return a block, just recorded, without our voice."""
-      now = round(time.monotonic()*C.SAMPLE_RATE) - len(block)
+   def clean(self, block: np.ndarray, age=None) -> np.ndarray:
+      """Purpose: return a block, just recorded, without our voice.
+      age is how long ago it began, if the system can tell.
+      """
+      most = EARLY_SECONDS if age else LATE_SECONDS
+      age = age or len(block)/C.SAMPLE_RATE
+      now = round((time.monotonic() - age)*C.SAMPLE_RATE)
       # ----- Blocks arrive unevenly, but were recorded evenly. To set the
       # ----- clock anew makes the remover start all over
       late = (now - self.next)/C.SAMPLE_RATE
-      if not -EARLY_SECONDS <= late <= LATE_SECONDS:
+      if not -EARLY_SECONDS <= late <= most:
          self.next = now
       played = player.between(self.next, len(block))
       self.next += len(block)

@@ -33,10 +33,11 @@ class Microphone:
       self.stream.start()
       self.wanted = True
 
-   def _hear(self, data, *_):
+   def _hear(self, data, count, when, status):
       """Purpose: hand over a block; its memory is used again."""
       plain = data[:, 0].copy()
-      self.add(plain, self.cleaner.clean(plain))
+      age = self.stream.time - when.inputBufferAdcTime
+      self.add(plain, self.cleaner.clean(plain, age))
 
    def _ended(self):
       """Purpose: go on if the Mac has ended the recording.
