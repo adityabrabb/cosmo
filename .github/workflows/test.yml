@@ -32,26 +32,20 @@ jobs:
         with: {python-version: "3.12"}
       - run: bash install.sh
       - run: bash tests/desktop.sh
-      - if: always()
-        continue-on-error: true
-        shell: bash {0}
-        timeout-minutes: 3
+      - name: the icon starts the app
         run: |
-          cat ~/Applications/Cosmo.app/Contents/MacOS/Cosmo | tail -1
-          open ~/Applications/Cosmo.app; sleep 12
-          ps -axo pid,etime,command | grep "cosmo/app.py" | grep -v grep
-          head -3 .runtime/last_run.log; screencapture -x icon.png
+          open ~/Applications/Cosmo.app; sleep 15
+          pgrep -f cosmo/app.py; cat .runtime/last_run.log
           pkill -f cosmo/app.py
-          true
-      - if: always()
-        continue-on-error: true
+      - name: a spoken conversation
+        timeout-minutes: 6
         run: |
-          brew install --cask blackhole-2ch switchaudio-osx || brew install blackhole-2ch switchaudio-osx
+          brew install blackhole-2ch switchaudio-osx
           sudo killall coreaudiod; sleep 4
-          SwitchAudioSource -a; SwitchAudioSource -s "BlackHole 2ch"; SwitchAudioSource -t input -s "BlackHole 2ch"
+          SwitchAudioSource -s "BlackHole 2ch"
+          SwitchAudioSource -t input -s "BlackHole 2ch"
           osascript -e 'set volume output volume 100'
-          .venv/bin/python -c "import sounddevice; print(sounddevice.query_devices())"
-          for i in 1 2 3 4; do .venv/bin/python -u tests/inside_mac.py $i; done; true
+          .venv/bin/python -u tests/test_whole.py
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: mac, path: "*.[pn][np][gz]"}
+        with: {name: mac, path: look.png}
