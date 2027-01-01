@@ -20,7 +20,8 @@ with one-step PC tools.
    closes Calculator.
 6. Tell the user to double-click **Cosmo** on the desktop, or to start it
    from their apps on Linux and Mac. On a Mac they must also turn it on
-   under Accessibility in Privacy & Security. Do not
+   under Accessibility in Privacy & Security. In GNOME on Wayland they must
+   sign out and in again once, for the extension that the installer adds. Do not
    start it for them: it turns the microphone on.
 
 To give yourself the PC tools without the voice app, run
@@ -34,7 +35,11 @@ Change a user's config only if they asked for it.
 - `on_windows/`, `on_linux/` and `on_mac/` hold the same modules with the
   same functions; `here.py` lists them and picks the folder. A safety rule
   never goes in there, only what a system needs to be told. `unix.py` is
-  what Linux and the Mac share.
+  what Linux and the Mac share, and `own_voice.py` takes his own voice out of
+  the microphone on both. Windows does that itself.
+- On Linux, `desktop.py` asks `xorg.py`, `gnome.py` (with the extension in
+  `gnome_extension/`) or `kde.py` about windows. `portal.py` types and clicks
+  on Wayland, `eyes.py` looks at the screen there, and `bus.py` is D-Bus.
 - `pill.py` shows Bloo Dango through `picture.py`. His drawings are in
   `design/bloo.html`; run `design/bake.py` after changing one.
 - `agent_base.py` holds what all agents share. `agent_claude.py` keeps one
@@ -58,7 +63,9 @@ Change a user's config only if they asked for it.
   and add it to `AGENTS` and `PROGRAMS` in `agents.py` and to `AGENT_NAMES`
   in `constants.py`.
 - `tests/test_ui.py`, `test_send.py --windows` and `test_tools.py` check a
-  system against real windows. GitHub runs them on Linux and a Mac.
+  system against real windows. GitHub runs them on Linux with X11 and on a
+  Mac. `test_echo.py` checks that he does not hear himself, and
+  `test_whole.py` holds a spoken conversation through a pretend sound card.
 - 3-space indent, lines under 80 characters, a purpose line on every
   function.
 
@@ -75,6 +82,10 @@ Keep these safety properties:
 - Every tool ends with its hints (`LOOKS`, `ACTS`, `SETS`, `LOSES`, ...),
   which other agents use to decide what to ask. If in doubt, choose `LOSES`.
 - Speech never passes through `cmd.exe` or a shell. See `program()`.
-- Never approve DeskDive's Confirm prompt in code.
+- Never approve DeskDive's Confirm prompt in code, nor a desktop's own
+  question whether Cosmo may type, click or see the screen.
+- The GNOME extension must never type, click, or tell what is in a window or
+  on the clipboard: any program of the user can call it.
+- `click_spot` needs a yes unless the place has a name that `risk` allows.
 - Only one DeskDive process can run at a time, so do not register it in
   other agents.

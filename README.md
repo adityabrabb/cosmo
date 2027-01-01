@@ -34,7 +34,8 @@ You need one AI agent that is already signed in, or
 | --- | --- |
 | Windows 10 and 11, 64-bit | Finished |
 | Linux with X11 | Beta, tested on Ubuntu 24.04 |
-| Linux with Wayland | Beta. He hears, speaks and opens apps, files and web pages, but cannot see or use windows; choose an X11 or "Xorg" session when you sign in for that |
+| Linux with Wayland: GNOME 45 or newer, KDE Plasma 5.27 or newer | Beta, tested on GNOME 46 and Plasma 5.27 |
+| Linux with another Wayland desktop, such as Sway or Hyprland | He hears, speaks and opens apps, files and web pages, but cannot see or use windows |
 | Mac with an Apple chip, macOS 14 or newer | Beta |
 
 ### Windows
@@ -64,6 +65,12 @@ apps; on a Mac he is in the Applications folder in your home folder.
 A Mac asks for the microphone at the first start. Also turn on Cosmo in System
 Settings, Privacy & Security, under **Accessibility**, so that he can click
 and type, and under **Screen Recording** for screenshots.
+
+On Wayland, the desktop itself asks you once whether Cosmo may type and click,
+and once whether he may take screenshots. In GNOME, turn on "Allow Remote
+Interaction" there. The installer also adds a small GNOME extension, because
+GNOME lets nothing else see and move windows: sign out and in again once after
+installing. It cannot type, click or read what is in a window.
 
 ### Any system
 
@@ -168,7 +175,7 @@ Alan are British. Each is a 63 MB download the first time.
 | Interrupts himself | Raise `echo_threshold`, or use headphones |
 | Says "Close the other DeskDive window" | Close DeskDive; only one can run |
 | Shows "I hear nothing" | Allow the microphone. Windows: Settings, Privacy & security, Microphone, "Let desktop apps access your microphone". Mac: System Settings, Privacy & Security, Microphone |
-| Says that this desktop runs on Wayland | Sign out and choose an X11 or "Xorg" session |
+| Says that GNOME does not run his extension | Sign out and in again once. If that does not help, run `install.sh` again and look for "Cosmo's windows" in GNOME's Extensions app |
 | Says Claude Code is not signed in | Open a terminal, type `claude`, sign in, then ask again |
 | Does not start, or anything else | Look at the end of `.runtime/last_run.log`, or [open an issue](https://github.com/adityabrabb/cosmo/issues) |
 
@@ -214,6 +221,8 @@ when you are not using it.
   described below; any other Enter, Backspace or Delete waits for your "yes".
 - Closing a window needs no yes. Most programs ask about unsaved work
   themselves, but a browser closes all its tabs.
+- On Wayland he clicks what has no name by its place on the screen. He shows
+  the place with a ring and waits for your "yes" first.
 - Everything else goes through [DeskDive](https://github.com/lymvista/DeskDive).
   It holds back every Enter, Backspace and Delete, and Cosmo then drops that
   step. He never asks you to press a key; a spoken yes is the only approval.
@@ -227,8 +236,9 @@ when you are not using it.
 
 ## Good to know
 
-- On a Mac he cannot take his own voice out of the microphone yet, so speak
-  up to interrupt him, or use headphones.
+- On Wayland, letters that are not on a US keyboard, as in Hindi, are pasted:
+  they are on the clipboard for a second and a half, and then what you had
+  copied is back. On KDE only copied text comes back, not a copied picture.
 - NVIDIA speed-up is for Windows and 64-bit Intel or AMD Linux.
 - He speaks English, and "stop", "yes", "no" and the other phrases above work
   in English only, whatever `language` you set.
@@ -244,7 +254,8 @@ when you are not using it.
   2 GB more.
 - To uninstall, delete this folder and the shortcut: on the desktop on Windows,
   `~/.local/share/applications/cosmo.desktop` on Linux, and
-  `~/Applications/Cosmo.app` on a Mac. The speech model is in
+  `~/Applications/Cosmo.app` on a Mac. In GNOME also remove "Cosmo's windows"
+  in the Extensions app. The speech model is in
   `.cache/huggingface` in your home folder.
 
 ## Credits

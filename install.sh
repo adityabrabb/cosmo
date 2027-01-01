@@ -1,6 +1,7 @@
 #!/bin/bash
 # Purpose: set up Cosmo on Linux or a Mac. Everything goes inside this
-# folder, apart from the app's icon and the speech model's shared cache.
+# folder, apart from the app's icon, the speech model's shared cache and, in
+# GNOME, a small extension.
 #
 #   --no-gpu    skip the NVIDIA speech libraries (about 1.3 GB)
 #   --no-icon   do not add Cosmo to your apps
@@ -13,7 +14,7 @@ for option in "$@"; do
    case $option in
       --no-gpu) gpu=no ;;
       --no-icon) icon=no ;;
-      *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2 ;;
+      *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
    esac
 done
 
@@ -164,6 +165,26 @@ END
       --out "$app/Contents/Resources/bloo.icns" >/dev/null || true
    codesign --force --sign - "$app"
    echo 'Added "Cosmo" to the Applications folder in your home folder.'
+fi
+
+# ----- On Wayland, only an extension of GNOME can see and move windows.
+# ----- GNOME looks for new ones when the user signs in.
+if [[ $system == Linux* && :${XDG_CURRENT_DESKTOP:-}: == *:GNOME:* ]]; then
+   extension=cosmo-windows@adityabrabb.github.io
+   folder=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions
+   mkdir -p "$folder/$extension"
+   cp cosmo/on_linux/gnome_extension/* "$folder/$extension/"
+   enabled=$(gsettings get org.gnome.shell enabled-extensions)
+   if [[ $enabled != *"'$extension'"* ]]; then
+      enabled=${enabled#@as }
+      [[ $enabled == '[]' ]] && enabled='[' || enabled="${enabled%]}, "
+      gsettings set org.gnome.shell enabled-extensions \
+         "$enabled'$extension']"
+   fi
+   if [[ ${XDG_SESSION_TYPE:-} == wayland ]]; then
+      echo 'Added "Cosmo'"'"'s windows" to your GNOME extensions. Sign out' \
+         'and in again once, so that Cosmo can use your windows.'
+   fi
 fi
 
 agents=

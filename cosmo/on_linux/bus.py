@@ -10,6 +10,7 @@ from ctypes import (CFUNCTYPE, byref, c_char, c_char_p, c_double, c_int,
 
 gio = ctypes.CDLL("libgio-2.0.so.0")
 glib = ctypes.CDLL("libglib-2.0.so.0")
+gobject = ctypes.CDLL("libgobject-2.0.so.0")
 SESSION = 2                  # the bus of the signed-in user
 CALL_SECONDS = 5
 # ----- Called for each message: connection, message, incoming, unused
@@ -39,6 +40,8 @@ for library, name, result, inputs in (
       (glib, "g_variant_get_uint64", c_uint64, [c_void_p]),
       (glib, "g_variant_get_double", c_double, [c_void_p]),
       (glib, "g_variant_unref", None, [c_void_p]),
+      (glib, "g_free", None, [c_void_p]),
+      (gobject, "g_object_unref", None, [c_void_p]),
       (glib, "g_error_free", None, [c_void_p])):
    function = getattr(library, name)
    function.restype, function.argtypes = result, inputs

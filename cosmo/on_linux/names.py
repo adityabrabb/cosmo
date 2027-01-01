@@ -3,12 +3,15 @@
 Programs go by the class of their windows in small letters. desktop.py
 calls every terminal "terminal", because there are so many.
 """
+import os
 import re
 
 SYSTEM_NAME = "Linux"
 COMPUTER = "Linux PC"
 TRASH = "Trash"
 DESKDIVE = "deskdive"
+# ----- DeskDive cannot click on Wayland, and asks at every start to look
+OWN_EYES = bool(os.environ.get("WAYLAND_DISPLAY"))
 
 DESKTOPS = {"gnome-shell", "plasmashell", "kwin_x11", "xfce4-panel",
             "xfdesktop", "xfwm4", "cinnamon", "nemo-desktop", "mate-panel",
@@ -20,6 +23,12 @@ GUARDS = {"polkit-gnome-authentication-agent-1",
           "kwalletd6", "pinentry", "pinentry-gtk-2", "pinentry-gnome3",
           "pinentry-qt", "ksshaskpass", "ssh-askpass", "light-locker",
           "kscreenlocker_greet", "xscreensaver"}
+# ----- They ask for permissions; some also choose files
+PORTALS = {"xdg-desktop-portal", "xdg-desktop-portal-gnome",
+           "xdg-desktop-portal-gtk", "xdg-desktop-portal-kde",
+           "org.freedesktop.impl.portal.desktop.kde",
+           "org.freedesktop.impl.portal.desktop.gnome",
+           "org.freedesktop.impl.portal.desktop.gtk"}
 # ----- What they change is hard to undo
 TOOLS = {"gnome-system-monitor", "org.gnome.systemmonitor", "ksysguard",
          "systemmonitor", "plasma-systemmonitor", "xfce4-taskmanager",
@@ -80,7 +89,8 @@ IS_TERMINAL = re.compile(
    r"tilix|guake|tilda|yakuake|urxvt|rxvt|^st$|^st-|^foot|tabby|^hyper$|"
    r"^warp|contour|blackbox|^rio$|^wave$", re.I)
 _CHROMES = ("google-chrome", "chromium", "brave", "microsoft-edge", "vivaldi",
-            "opera")
+            "opera", "com.google.chrome", "org.chromium.chromium",
+            "com.brave.browser", "com.microsoft.edge")
 _FOXES = ("firefox", "navigator", "librewolf", "zen", "org.mozilla")
 # ----- Closing one of these can end many tabs or a running program
 TABBED_WINDOWS = FILE_MANAGERS | {
@@ -99,7 +109,7 @@ TERMINALS = {TERMINAL_WINDOW}
 NO_MESSAGES = (DESKTOPS | GUARDS | TOOLS | FILE_MANAGERS | LAUNCHERS
                | SETTINGS)
 NEVER_CLICK = GUARDS | {"deskdive"}
-ASK_EVERY_CLICK = TOOLS
+ASK_EVERY_CLICK = TOOLS | PORTALS
 # ----- A program or script, as named in a search result or a download list
 RISKY_FILE = re.compile(
    r"\.(sh|run|appimage|desktop|deb|rpm|jar|flatpakref|exe|msi)\b", re.I)

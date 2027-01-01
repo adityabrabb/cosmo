@@ -6,6 +6,7 @@ voice app, so they are offered only when it starts this server (--app).
 There is deliberately no tool that runs commands, starts programs by path
 or deletes for good.
 """
+import base64
 import difflib
 import json
 import sys
@@ -235,6 +236,12 @@ def number(low: int, high: int) -> dict:
    return {"type": "integer", "minimum": low, "maximum": high}
 
 
+def part_of_screen(side: str) -> dict:
+   """Purpose: describe a place as a part of the screen."""
+   return {"type": "number", "minimum": 0, "maximum": 1, "description":
+           f"0 is the {side} of the whole screen, 1 the other end"}
+
+
 def hints(looks=False, loses=False, repeats=False, online=False) -> dict:
    """Purpose: tell the agent what a tool may do.
    looks: changes nothing. loses: may lose something or cannot be undone.
@@ -256,7 +263,7 @@ WINDOW = {"name": words("Part of its title")}
 PATH = {"path": words("Relative to the home folder, e.g. Downloads/a.pdf")}
 ASKS = " Asks the user itself, so call it directly."
 OPTIONAL = {"browser", "times", "model", "which", "only", "search",
-            "then"}
+            "then", "small_text"}
 WHICH = {"which": number(1, 50)}
 
 # ----- name: (function, description, inputs, hints)
@@ -355,7 +362,28 @@ APP_TOOLS = {
 }
 
 
+if C.OWN_EYES:
+   import pc_look
+   APP_TOOLS.update({
+      "see_screen": (pc_look.see_screen, "Look at the whole screen.", {
+         "small_text": {"type": "boolean", "description":
+                        "Sharper and slower, to read small text"}}, LOOKS),
+      "click_spot": (pc_look.click_spot, "Use the mouse at a place in the "
+                     "front window, for what has no name." + ASKS, {
+                        "x": part_of_screen("left"),
+                        "y": part_of_screen("top"),
+                        "how": choice(*pc_look.CLICKS)}, COMMITS)})
+
+
 # ----- MCP over stdio: one JSON message per line
+def content(found) -> dict:
+   """Purpose: pack a text or a JPEG picture for the agent."""
+   if isinstance(found, bytes):
+      return {"type": "image", "mimeType": "image/jpeg",
+              "data": base64.b64encode(found).decode()}
+   return {"type": "text", "text": found}
+
+
 def answer(method: str, params: dict) -> dict:
    """Purpose: produce the result for one MCP request."""
    if method == "initialize":
@@ -371,12 +399,11 @@ def answer(method: str, params: dict) -> dict:
          for name, (_, about, inputs, given) in TOOLS.items()]}
    if method == "tools/call":
       try:
-         text = TOOLS[params["name"]][0](**params.get("arguments") or {})
+         found = TOOLS[params["name"]][0](**params.get("arguments") or {})
          failed = False
       except Exception as error:
-         text, failed = f"Failed: {error}", True
-      return {"content": [{"type": "text", "text": text}],
-              "isError": failed}
+         found, failed = f"Failed: {error}", True
+      return {"content": [content(found)], "isError": failed}
    if method == "ping":
       return {}
    raise LookupError(method)

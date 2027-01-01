@@ -172,7 +172,7 @@ def mcp_servers() -> dict:
    python = python.with_name(python.name.replace("pythonw", "python"))
    tools = str(C.APP_DIR/"quick_tools.py")
    servers = {"pc": [str(python), tools, "--app"]}
-   if C.DESKDIVE_EXE.exists():
+   if C.DESKDIVE_EXE.exists() and not C.OWN_EYES:
       servers["deskdive"] = [str(C.DESKDIVE_EXE), "--config",
                              str(C.DESKDIVE_CONFIG), "mcp"]
    return servers

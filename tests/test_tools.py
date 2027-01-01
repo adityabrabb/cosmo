@@ -12,6 +12,9 @@ import time
 from pathlib import Path
 
 SERVER = Path(__file__).parent.parent/"cosmo"/"quick_tools.py"
+sys.path.insert(0, str(SERVER.parent))
+import constants as C
+
 REFUSED = [("open_web", {"url": "file:///C:/Windows/System32/calc.exe"}),
            ("open_web", {"url": "javascript:alert(1)"}),
            ("open_web", {"url": "--load-extension=x"}),
@@ -36,6 +39,9 @@ LOOKS = {"find_files", "list_windows", "pc_status", "read_window",
          "point_at"}
 LOSES = {"close_window", "move_item", "recycle_item", "force_quit", "power",
          "send_message", "press_key", "click", "type_into"}
+if C.OWN_EYES:
+   LOOKS.add("see_screen")
+   LOSES.add("click_spot")
 SHOT_SECONDS = 5
 failures = 0
 

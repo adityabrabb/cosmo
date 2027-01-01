@@ -196,7 +196,8 @@ def written(program: str) -> str:
       return agent_box(box.text or "")
    if box.kind not in (FIELD, DOCUMENT) or box.text is None:
       raise ValueError("no readable text box is selected; click the message "
-                       "box first, or type it with desktop_act")
+                       "box first" + ("" if C.OWN_EYES else
+                                      ", or type it with desktop_act"))
    if "omnibox" in box.name.lower() or "urlbar" in box.name.lower():
       raise ValueError("this is the address bar; use open_web")
    # ----- Some boxes give their hint, "Type a message", as their text

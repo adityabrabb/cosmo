@@ -5,6 +5,7 @@ SYSTEM_NAME = "Windows"
 COMPUTER = "Windows PC"
 TRASH = "Recycle Bin"
 DESKDIVE = "deskdive.exe"
+OWN_EYES = False             # DeskDive sees and clicks here
 
 # ----- Programs that must keep running
 PROTECTED_PROGRAMS = {"explorer.exe", "dwm.exe", "csrss.exe",

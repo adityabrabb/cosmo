@@ -67,6 +67,17 @@ def corner(window) -> tuple:
    return tuple(fact(window, "whole", [0, 0])[:2])
 
 
+def frame(window) -> tuple:
+   """Purpose: return left, top, right and bottom of a window."""
+   left, top, width, height = fact(window, "frame", [0, 0, 0, 0])
+   return left, top, left + width, top + height
+
+
+def pointer() -> tuple:
+   """Purpose: return where the mouse is, and the screen's size."""
+   return tuple(ask("Pointer")[0])
+
+
 def to_front(window):
    """Purpose: ask for a window to be brought to the front."""
    ask("Front", f"uint64 {window}")

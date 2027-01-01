@@ -24,6 +24,7 @@ const METHODS = `<node>
       <method name="Place">
          <arg type="t" direction="in"/><arg type="s" direction="in"/>
       </method>
+      <method name="Pointer"><arg type="(iiii)" direction="out"/></method>
       <method name="ShowDesktop"/>
       <method name="Lend"><arg type="s" direction="in"/></method>
    </interface>
@@ -172,6 +173,12 @@ class Windows {
       const half = Math.floor(area.width / 2);
       window.move_resize_frame(true, area.x + (how === 'right' ? half : 0),
          area.y, half, area.height);
+   }
+
+   // Purpose: tell where the mouse is, and how large the screen is.
+   Pointer() {
+      const [x, y] = global.get_pointer();
+      return [x, y, global.stage.width, global.stage.height];
    }
 
    ShowDesktop() {

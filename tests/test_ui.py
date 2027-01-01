@@ -60,6 +60,41 @@ def run(tool, *inputs, yes=False, **more) -> tuple:
    return text, len(questions) > asked, time.monotonic() - began
 
 
+def check_spots():
+   """Purpose: look at the screen and click places instead of names."""
+   import pc_look
+
+   def spot(name: str) -> tuple:
+      """Purpose: find a control's middle as parts of the screen."""
+      with pc_ui.look() as screen:
+         left, top, right, bottom = screen.find(name, 1,
+                                               any_kind=True).box()
+      _, _, width, height = pc_look.eyes.desktop.manager.pointer()
+      return (left + right)/2/width, (top + bottom)/2/height
+
+   picture, _, took = run(pc_look.see_screen)
+   check("sees the screen", picture[:2] == b"\xff\xd8" and len(picture) > 5000,
+         f"{took:.2f} s {len(picture)}")
+   text, asked, took = run(pc_look.click_spot, *spot("Save"))
+   time.sleep(0.3)
+   shown, _, _ = run(pc_ui.read_window)
+   check("clicks a spot with a harmless name", "Pressed Save" in shown
+         and not asked, f"{took:.2f} s {text} {shown}")
+   place = spot("Delete all")
+   text, asked, _ = run(pc_look.click_spot, *place)
+   shown, _, _ = run(pc_ui.read_window)
+   check("a risky spot needs a yes", asked and "Failed" in text
+         and "Pressed Delete" not in shown, text)
+   text, asked, _ = run(pc_look.click_spot, *place, yes=True)
+   time.sleep(0.3)
+   shown, _, _ = run(pc_ui.read_window)
+   check("...and gets it", asked and "Pressed Delete" in shown, text)
+   text, asked, _ = run(pc_look.click_spot, *spot("Pressed Delete all"))
+   check("a spot that is no button needs a yes", asked, text)
+   text, asked, _ = run(pc_look.click_spot, 0.999, 0.5)
+   check("never clicks beside the window", "not in" in text, text)
+
+
 def main() -> int:
    """Purpose: use the form as an agent would."""
    folder = Path(tempfile.mkdtemp())
@@ -114,6 +149,8 @@ def main() -> int:
       check("searches", "Entered blue" in text, text)
       text, _, _ = run(pc_ui.type_into, "Secret", "abc")
       check("never types passwords", "Failed" in text, text)
+      if C.OWN_EYES:
+         check_spots()
       text, _, took = run(pc_ui.click, "Ask me")
       check("a dialog does not block it", "erase your notes" in text
             and took < 5, f"{took:.1f} s {text}")

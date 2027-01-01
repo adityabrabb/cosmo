@@ -1,4 +1,4 @@
-"""Purpose: press keys, type and take screenshots on Wayland.
+"""Purpose: use the keyboard and mouse and take screenshots on Wayland.
 
 Programs ask the desktop's "portal" for this, and the desktop asks the user
 in a window of its own, the first time. The permission is kept for later.
@@ -17,7 +17,7 @@ from on_linux.keys import KEYS, symbol
 DESKTOP = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 REMOTE = "org.freedesktop.portal.RemoteDesktop"
-KEYBOARD = "uint32 1"
+KEYBOARD_AND_MOUSE = "uint32 3"
 UNTIL_REVOKED = "uint32 2"   # by the user, in the desktop's settings
 PERMIT = C.RUNTIME_DIR/"keyboard_permit"
 ANSWER_SECONDS = 60          # for the user to find and read the question
@@ -25,6 +25,7 @@ SHOT_SECONDS = 30
 STEP, STEP_SECONDS = 20, 0.01    # some programs lose keys that come faster
 REFUSED = ("the user did not allow Cosmo to {}; the desktop asked about it "
            "in a window of its own")
+BY_USER = 1                  # any higher number is a failure
 numbers = itertools.count(1)
 _session = ""
 
@@ -43,8 +44,11 @@ def request(method: str, what: str, seconds: float, *inputs: str,
          refused, found = answer.get(seconds)
       except queue.Empty:
          raise PermissionError(REFUSED.format(what)) from None
-   if refused:
+   if refused == BY_USER:
       raise PermissionError(REFUSED.format(what))
+   if refused:
+      raise OSError(f"the desktop could not let Cosmo {what} just now; "
+                    "try once more")
    return found or {}
 
 
@@ -55,20 +59,20 @@ def written(options: dict) -> str:
 
 
 def allowed() -> bool:
-   """Purpose: tell whether the keyboard can be used without a question."""
+   """Purpose: tell whether that can be done without a question."""
    return bool(_session)
 
 
 def session() -> str:
-   """Purpose: return the permission to use the keyboard; ask if needed."""
+   """Purpose: return the permission to type and click; ask if needed."""
    global _session
    if _session:
       return _session
-   what = "type"
+   what = "type and click"
    made = request(f"{REMOTE}.CreateSession", what, SHOT_SECONDS,
                   session_handle_token=bus.quote(f"cosmo{next(numbers)}"))
    handle = f"objectpath {bus.quote(made['session_handle'])}"
-   options = {"types": KEYBOARD, "persist_mode": UNTIL_REVOKED}
+   options = {"types": KEYBOARD_AND_MOUSE, "persist_mode": UNTIL_REVOKED}
    if PERMIT.exists():
       options["restore_token"] = bus.quote(PERMIT.read_text())
    request(f"{REMOTE}.SelectDevices", what, SHOT_SECONDS, handle, **options)
@@ -91,10 +95,15 @@ def keep(permit: str):
 
 def send(sign: int, down: bool):
    """Purpose: press or release the key of one of X's symbols."""
+   notify("KeyboardKeysym", f"int32 {sign}", f"uint32 {int(down)}")
+
+
+def notify(what: str, *values: str):
+   """Purpose: do one thing with the keyboard or the mouse."""
    global _session
    try:
-      bus.call(DESKTOP, PATH, f"{REMOTE}.NotifyKeyboardKeysym", session(),
-               "@a{sv} {}", f"int32 {sign}", f"uint32 {int(down)}")
+      bus.call(DESKTOP, PATH, f"{REMOTE}.Notify{what}", session(),
+               "@a{sv} {}", *values)
    except PermissionError:
       raise
    except OSError:

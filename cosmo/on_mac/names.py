@@ -9,6 +9,7 @@ SYSTEM_NAME = "macOS"
 COMPUTER = "Mac"
 TRASH = "Trash"
 DESKDIVE = "deskdive"
+OWN_EYES = False             # DeskDive sees and clicks here
 
 _CHROMES = ("com.google.chrome", "org.chromium.chromium", "com.brave.browser",
             "com.microsoft.edgemac", "com.vivaldi.vivaldi",

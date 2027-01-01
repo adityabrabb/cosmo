@@ -19,6 +19,7 @@ __all__ = ["ask_to_close", "class_of", "front", "is_of_app", "need_windows",
 ON_WAYLAND = bool(os.environ.get("WAYLAND_DISPLAY"))
 BACK_SECONDS = 5
 SETTLE_SECONDS = 0.2         # for a program to notice what has changed
+ONLY_ON_WAYLAND = "org.kde."  # what KDE's programs put before their name
 MANAGERS = {"GNOME": "gnome", "KDE": "kde"}
 OTHER = ("this Wayland desktop does not let programs see or use other "
          "windows; GNOME, KDE and X11 sessions do")
@@ -75,7 +76,7 @@ def class_of(window) -> str:
    names = manager.classes(window) if window else []
    if any(IS_TERMINAL.search(name) for name in names):
       return C.TERMINAL_WINDOW
-   return names[-1] if names else ""
+   return names[-1].removeprefix(ONLY_ON_WAYLAND) if names else ""
 
 
 def program_in_front() -> str:

@@ -35,12 +35,14 @@ function toFront() {
 }
 function list() {
    return all.map(each => {
-      const inside = each.clientGeometry || each.frameGeometry;
+      const inside = each.bufferGeometry;    // without KDE's title bar
       return {id: String(each.internalId), title: String(each.caption),
          front: each === active, process: each.pid,
          names: [String(each.resourceName), String(each.resourceClass),
             String(each.desktopFileName || '')],
-         corner: [Math.round(inside.x), Math.round(inside.y)]};
+         corner: [Math.round(inside.x), Math.round(inside.y)],
+         frame: [each.x, each.y, each.x + each.width,
+            each.y + each.height].map(Math.round)};
    });
 }
 function place() {
@@ -54,8 +56,13 @@ function place() {
    wanted.frameGeometry = {x: area.x + (how === 'right' ? half : 0),
       y: area.y, width: half, height: area.height};
 }
-const jobs = {list: list, place: place, toFront: toFront,
-   close: () => wanted.closeWindow(),
+function pointer() {
+   const size = workspace.virtualScreenSize;
+   return [workspace.cursorPos.x, workspace.cursorPos.y, size.width,
+      size.height].map(Math.round);
+}
+const jobs = {list: list, pointer: pointer, place: place,
+   toFront: toFront, close: () => wanted.closeWindow(),
    desktop: () => workspace.slotToggleShowDesktop()};
 let answer;
 try {
@@ -143,6 +150,16 @@ def process_of(window) -> int:
 def corner(window) -> tuple:
    """Purpose: return where a window begins; programs cannot know that."""
    return tuple(fact(window, "corner", [0, 0]))
+
+
+def frame(window) -> tuple:
+   """Purpose: return left, top, right and bottom of a window."""
+   return tuple(fact(window, "frame", [0, 0, 0, 0]))
+
+
+def pointer() -> tuple:
+   """Purpose: return where the mouse is, and the screen's size."""
+   return tuple(run("pointer"))
 
 
 def to_front(window):

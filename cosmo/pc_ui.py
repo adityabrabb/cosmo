@@ -341,5 +341,5 @@ def wait_for_box(label: str) -> Box:
          return box
       if time.monotonic() > deadline:
          raise RuntimeError("that box did not take the keyboard; click it "
-                            "with deskdive")
+                            f"with {C.CLICKER}")
       time.sleep(0.05)
