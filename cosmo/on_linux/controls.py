@@ -38,12 +38,12 @@ ADDRESS_BARS = ("address and search bar", "enter address", "address bar")
 class Control(AnyControl):
    """Purpose: hold one control and what AT-SPI says about it."""
 
-   def __init__(self, thing, now: set, blocks: bool, corner=(0, 0)):
+   def __init__(self, thing, now: set, blocks: bool, measure):
       """Purpose: read what there is to know about one thing.
       blocks: its program stops answering while a dialog it opened after
-      an action is there. corner: what to add to its place.
+      an action is there. measure: returns the place of a thing.
       """
-      self.thing, self.corner = thing, corner
+      self.thing, self.measure = thing, measure
       self.blocks = blocks and SHOWING in now
       self.role = ask("accessible_get_role", thing)
       self.name = name_of(thing, self.role)
@@ -141,19 +141,14 @@ class Control(AnyControl):
    def box(self):
       """Purpose: return its place on the screen, or None."""
       try:
-         with talking(), side(self.thing, "component") as place:
-            found = place and ask("component_get_extents", place,
-                                  atspi.ON_SCREEN)
-            if not found:
-               return None
-            box = found.contents
-            left = box.left + self.corner[0]
-            top = box.top + self.corner[1]
-            right, bottom = left + box.width, top + box.height
-            atspi.glib.g_free(found)
+         with talking():
+            found = self.measure(self.thing)
       except OSError:
          return None
-      return left, top, right, bottom
+      if not found:
+         return None
+      left, top, width, height = found
+      return left, top, left + width, top + height
 
    def name_now(self) -> str:
       """Purpose: ask for the name again, in case it has changed."""
@@ -183,6 +178,46 @@ def kind_of(role: int, now: set) -> str:
    return KINDS.get(role, UNKNOWN)
 
 
+def extents(thing, kind: int):
+   """Purpose: return left, top, width and height of a thing, or None."""
+   with side(thing, "component") as place:
+      found = place and ask("component_get_extents", place, kind)
+      if not found:
+         return None
+      box = found.contents
+      edges = box.left, box.top, box.width, box.height
+      atspi.glib.g_free(found)
+   return edges
+
+
+def on_screen(thing):
+   """Purpose: measure a thing where programs know their windows' places."""
+   return extents(thing, atspi.ON_SCREEN)
+
+
+def measure_in(window, frame):
+   """Purpose: return what measures things in a window on Wayland.
+   Programs there know only places in their own window. Some count its
+   shadow and some do not, which the shape tells; and some count in points
+   that are several pixels wide, which the size tells.
+   """
+   own = extents(frame, atspi.IN_WINDOW)
+   areas = [area for area in desktop.manager.areas(window) if area]
+   if not areas or not own or min(own[2:]) <= 0:
+      return lambda thing: None
+   left, top, width, _ = min(areas, key=lambda area: abs(
+      area[2]/own[2] - area[3]/own[3]))
+   scale = width/own[2]
+
+   def measure(thing):
+      """Purpose: turn a thing's place in the window into one on screen."""
+      found = extents(thing, atspi.IN_WINDOW)
+      return found and (round(left + (found[0] - own[0])*scale),
+                        round(top + (found[1] - own[1])*scale),
+                        round(found[2]*scale), round(found[3]*scale))
+   return measure
+
+
 class Reader:
    """Purpose: fetch the controls of a window and its open menus."""
 
@@ -195,7 +230,8 @@ class Reader:
       with talking():
          app, frame = find(window)
          self.blocks = bool(app) and is_gtk_3(app)
-         self.corner = desktop.manager.corner(window)
+         self.measure = (measure_in(window, frame)
+                         if frame and desktop.ON_WAYLAND else on_screen)
          try:
             for menu in menus(app) if app else ():
                try:
@@ -224,7 +260,7 @@ class Reader:
             now = states(child)
             if SHOWING not in now and not everything:
                continue
-            control = Control(child, now, self.blocks, self.corner)
+            control = Control(child, now, self.blocks, self.measure)
             self.controls.append(control)
             self._walk(child, everything)
          except OSError:
@@ -249,9 +285,12 @@ def find(window) -> tuple:
       try:
          same_app = ask("accessible_get_process_id", app) == number
          for frame in children(app):
-            points = (same_app
-                      + 2*(words("accessible_get_name", frame) == title)
+            points = (2*(words("accessible_get_name", frame) == title)
                       + (in_front and ACTIVE in states(frame)))
+            # ----- GNOME draws the title bars of X11 programs itself, as
+            # ----- windows with the same title, so the program counts most
+            if points and same_app:
+               points += 4
             if points > best:
                release(found, app_found)
                best, app_found, found = points, held(app), frame

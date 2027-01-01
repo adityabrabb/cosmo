@@ -23,7 +23,7 @@ SELECTED, SENSITIVE, SHOWING = 23, 24, 25
 ALL = 1                      # every state asked for must be there
 IN_TREE_ORDER = 1
 LABELLED_BY = 2
-ON_SCREEN = 0
+ON_SCREEN, IN_WINDOW = 0, 1  # where places are counted from
 ANYWHERE = 6                 # scroll until it is visible, no matter where
 OBJECT = "\ufffc"            # stands for a thing in the middle of a text
 

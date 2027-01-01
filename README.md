@@ -239,6 +239,8 @@ when you are not using it.
 - On Wayland, letters that are not on a US keyboard, as in Hindi, are pasted:
   they are on the clipboard for a second and a half, and then what you had
   copied is back. On KDE only copied text comes back, not a copied picture.
+- On Plasma 5.27 with Wayland, KDE's own programs do not tell him the names of
+  their buttons, so there he looks at the screen instead, which is slower.
 - NVIDIA speed-up is for Windows and 64-bit Intel or AMD Linux.
 - He speaks English, and "stop", "yes", "no" and the other phrases above work
   in English only, whatever `language` you set.

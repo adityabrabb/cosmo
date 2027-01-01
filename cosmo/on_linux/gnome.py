@@ -62,15 +62,11 @@ def process_of(window) -> int:
    return fact(window, "process", 0)
 
 
-def corner(window) -> tuple:
-   """Purpose: return where a window begins; programs cannot know that."""
-   return tuple(fact(window, "whole", [0, 0])[:2])
-
-
-def frame(window) -> tuple:
-   """Purpose: return left, top, right and bottom of a window."""
-   left, top, width, height = fact(window, "frame", [0, 0, 0, 0])
-   return left, top, left + width, top + height
+def areas(window) -> list:
+   """Purpose: return left, top, width and height of a window as the user
+   sees it, and of all that its program draws, such as its shadow.
+   """
+   return [fact(window, name, None) for name in ("frame", "whole")]
 
 
 def pointer() -> tuple:

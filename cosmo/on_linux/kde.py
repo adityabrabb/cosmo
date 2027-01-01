@@ -33,16 +33,17 @@ function toFront() {
    if (six) workspace.activeWindow = wanted;
    else workspace.activeClient = wanted;
 }
+function numbers(area) {
+   return [area.x, area.y, area.width, area.height].map(Math.round);
+}
 function list() {
    return all.map(each => {
-      const inside = each.bufferGeometry;    // without KDE's title bar
       return {id: String(each.internalId), title: String(each.caption),
          front: each === active, process: each.pid,
          names: [String(each.resourceName), String(each.resourceClass),
             String(each.desktopFileName || '')],
-         corner: [Math.round(inside.x), Math.round(inside.y)],
-         frame: [each.x, each.y, each.x + each.width,
-            each.y + each.height].map(Math.round)};
+         frame: numbers(each.frameGeometry),
+         whole: numbers(each.bufferGeometry)};
    });
 }
 function place() {
@@ -147,14 +148,11 @@ def process_of(window) -> int:
    return fact(window, "process", 0)
 
 
-def corner(window) -> tuple:
-   """Purpose: return where a window begins; programs cannot know that."""
-   return tuple(fact(window, "corner", [0, 0]))
-
-
-def frame(window) -> tuple:
-   """Purpose: return left, top, right and bottom of a window."""
-   return tuple(fact(window, "frame", [0, 0, 0, 0]))
+def areas(window) -> list:
+   """Purpose: return left, top, width and height of a window as the user
+   sees it, and of all that its program draws, without KDE's title bar.
+   """
+   return [fact(window, name, None) for name in ("frame", "whole")]
 
 
 def pointer() -> tuple:

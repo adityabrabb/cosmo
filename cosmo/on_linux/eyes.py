@@ -55,7 +55,8 @@ def place(x: float, y: float) -> tuple:
 
 def frame(window) -> tuple:
    """Purpose: return left, top, right and bottom of a window."""
-   return desktop.manager.frame(window)
+   left, top, width, height = desktop.manager.areas(window)[0]
+   return left, top, left + width, top + height
 
 
 def use_mouse(left: int, top: int, how: str):
@@ -76,12 +77,14 @@ def use_mouse(left: int, top: int, how: str):
 
 
 def go_to(left: int, top: int):
-   """Purpose: move the mouse, and look where it is until it is there."""
+   """Purpose: move the mouse, and look where it is until it is there.
+   A screen at 200% can double a move, so each goes only half of the way.
+   """
    for _ in range(MOVES):
       x, y, _, _ = desktop.manager.pointer()
       if abs(left - x) <= 1 and abs(top - y) <= 1:
          return
-      across, down = (float(max(-FARTHEST, min(FARTHEST, way)))
+      across, down = (max(-FARTHEST, min(FARTHEST, way/2))
                       for way in (left - x, top - y))
       portal.notify("PointerMotion", str(across), str(down))
       time.sleep(MOVE_SECONDS)

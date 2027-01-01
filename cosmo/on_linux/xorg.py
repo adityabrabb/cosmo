@@ -51,12 +51,6 @@ def end(window):
       x11.xlib.XKillClient(opened, window)
 
 
-def corner(window) -> tuple:
-   """Purpose: return what to add to places in a window; X11 needs nothing.
-   """
-   return 0, 0
-
-
 def windows() -> dict:
    """Purpose: map every open window to its title, the front one first."""
    top = x11.root()
