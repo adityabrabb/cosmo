@@ -8,8 +8,8 @@ import constants as C
 
 class EchoGate:
    """Purpose: choose what to listen to while this assistant speaks.
-   Windows offers the microphone a second time, without what the speakers
-   play. That version also makes far-off chatter loud, so the plain one
+   The microphone comes a second time, without what this app plays; see the
+   sound modules. That version also makes far-off chatter loud, so the plain one
    decides whether somebody close to the computer is speaking.
    """
 
@@ -23,7 +23,7 @@ class EchoGate:
 
    @property
    def works(self) -> bool:
-      """Purpose: tell whether Windows really removes our voice here."""
+      """Purpose: tell whether our voice is really gone there."""
       return (len(self.proof) >= C.PROOF_NEEDED
               and sum(self.proof) >= C.PROOF_SHARE*len(self.proof))
 

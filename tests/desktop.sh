@@ -9,7 +9,7 @@ if [[ $(uname) == Linux ]]; then
    sleep 2
 fi
 failed=
-for test in test_safety test_audio test_ui "test_send --windows" \
+for test in test_safety test_audio test_echo test_ui "test_send --windows" \
       test_tools "test_look look.png"; do
    read -r name option <<<"$test"
    echo "=== $name"

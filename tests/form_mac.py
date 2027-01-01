@@ -5,6 +5,7 @@ Usage: python form_mac.py form TITLE
 """
 import sys
 
+import objc
 from AppKit import (NSAlert, NSApplication,
                     NSApplicationActivationPolicyRegular,
                     NSBackingStoreBuffered, NSButton, NSMakeRect, NSObject,
@@ -44,6 +45,7 @@ class Helper(NSObject):
       box.setString_("")
       return True
 
+   @objc.python_method
    def send(self, text: str):
       """Purpose: add a line to the file."""
       with open(self.path, "a", encoding="utf-8") as sent:

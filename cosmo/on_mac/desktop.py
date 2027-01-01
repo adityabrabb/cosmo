@@ -3,9 +3,6 @@
 A window goes by the number macOS gives it. Its title ends with the name
 of its app, which macOS shows in the menu bar instead.
 """
-import ctypes
-
-import objc
 from AppKit import (NSApplicationActivationPolicyRegular,
                     NSRunningApplication, NSScreen)
 from Quartz import (CGWindowListCopyWindowInfo, kCGNullWindowID,
@@ -26,9 +23,9 @@ NOT_ALLOWED = ("macOS does not let Cosmo use windows yet; the user must turn "
                "on Cosmo in System Settings, Privacy and Security, "
                "Accessibility")
 REAL_WINDOWS = {"AXStandardWindow", "AXDialog", "AXSystemDialog"}
-SHOW_DESKTOP = "com.apple.showdesktop.awake"
 seen = {}                    # number of a window -> (process, the window)
 before = {}                  # number of a window -> its place before a snap
+hidden = []                  # the programs that show_desktop has hidden
 
 
 def need_windows():
@@ -204,11 +201,12 @@ def work_area() -> tuple:
 def show_desktop():
    """Purpose: hide or bring back every window."""
    need_windows()
-   library = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices."
-                         "framework/ApplicationServices")
-   library.CoreDockSendNotification.argtypes = [ctypes.c_void_p, ctypes.c_int]
-   note = objc.lookUpClass("NSString").stringWithString_(SHOW_DESKTOP)
-   library.CoreDockSendNotification(objc.pyobjc_id(note), 0)
+   shown = [process for process in dict.fromkeys(p for _, p in stack(False))
+            if is_real(process)]
+   # ----- The one behind comes back first, so the order stays
+   for process in shown or reversed(hidden):
+      ax.put(ax.as_app(process), "AXHidden", bool(shown))
+   hidden[:] = shown
 
 
 def select_all():
