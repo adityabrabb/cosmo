@@ -6,11 +6,12 @@ from Quartz import (CGEventCreate, CGEventCreateKeyboardEvent,
                     CGEventKeyboardSetUnicodeString, CGEventPost,
                     CGEventSetFlags, CGWarpMouseCursorPosition,
                     kCGEventFlagMaskCommand, kCGEventLeftMouseDown,
-                    kCGEventLeftMouseUp, kCGHIDEventTap,
+                    kCGEventLeftMouseUp, kCGEventMouseMoved, kCGHIDEventTap,
                     kCGMouseButtonLeft)
 
 KEYS = {"enter": 36, "backspace": 51, "delete": 117, "a": 0}
 MOST_LETTERS = 20            # that fit in one key press
+ARRIVE_SECONDS = 0.05        # for a program to notice where the mouse is
 STEP_SECONDS = 0.01          # some programs lose keys that come faster
 
 
@@ -54,8 +55,10 @@ def pieces(text: str):
 def click_at(x: float, y: float):
    """Purpose: click a place on the screen and put the mouse back."""
    before = CGEventGetLocation(CGEventCreate(None))
-   for kind in (kCGEventLeftMouseDown, kCGEventLeftMouseUp):
+   for kind, seconds in ((kCGEventMouseMoved, ARRIVE_SECONDS),
+                         (kCGEventLeftMouseDown, 0),
+                         (kCGEventLeftMouseUp, STEP_SECONDS)):
       CGEventPost(kCGHIDEventTap, CGEventCreateMouseEvent(
          None, kind, (x, y), kCGMouseButtonLeft))
-   time.sleep(STEP_SECONDS)
+      time.sleep(seconds)
    CGWarpMouseCursorPosition(before)

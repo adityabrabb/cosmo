@@ -7,6 +7,7 @@ afterwards: it should show him, his question and a blue ring.
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -36,7 +37,9 @@ def main(picture: str) -> int:
    def click(spot: tuple):
       """Purpose: click a place in his window."""
       left, top = pill.glass.corner()
-      keys.click_at(left + spot[0]*scale, top + spot[1]*scale)
+      # ----- From outside, as the user does; he must be able to notice
+      threading.Thread(target=keys.click_at, args=(
+         left + spot[0]*scale, top + spot[1]*scale)).start()
 
    def photograph():
       """Purpose: save the screen where the caller wants it."""

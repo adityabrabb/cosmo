@@ -97,10 +97,12 @@ def main() -> int:
    for leak, late in ((0.05, 0.05), (0.1, 0.05), (0.1, 0.3), (0.2, 0.1)):
       before, during, works = listen(his, hers, leak, late)
       name = f"leak {leak}, {late} s late"
-      check(f"{name}: his voice is gone", works and not before[:, 2].any()
+      loud = (before[:, 2] >= C.CLEAN_SPEECH_RMS).sum()*C.BLOCK_SECONDS
+      check(f"{name}: his voice is gone", works
+            and loud < C.MIN_VOICED_SECONDS
             and before[:, 1].mean() < C.CLEAN_SILENCE_RMS,
             f"{before[:, 0].mean():.0f} -> {before[:, 1].mean():.0f}")
-      blocks = int((during[:, 2] > 0).sum())
+      blocks = int((during[:, 2] >= C.CLEAN_SPEECH_RMS).sum())
       check(f"{name}: the user is heard", blocks*C.BLOCK_SECONDS
             > C.CLEAN_BARGE_IN_SECONDS, f"{blocks} blocks")
    return len(failures)

@@ -11,7 +11,7 @@ import tkinter as tk
 import numpy as np
 import objc
 from AppKit import (NSApplication, NSApplicationActivationPolicyAccessory,
-                    NSBackingStoreBuffered, NSColor, NSFont,
+                    NSBackingStoreBuffered, NSColor, NSEvent, NSFont,
                     NSFontAttributeName, NSForegroundColorAttributeName,
                     NSGraphicsContext, NSLineBreakByTruncatingTail,
                     NSLineBreakByWordWrapping, NSMakeRect,
@@ -20,10 +20,8 @@ from AppKit import (NSApplication, NSApplicationActivationPolicyAccessory,
                     NSStatusWindowLevel,
                     NSStringDrawingTruncatesLastVisibleLine,
                     NSStringDrawingUsesLineFragmentOrigin,
-                    NSTextAlignmentRight, NSTrackingActiveAlways,
-                    NSTrackingArea, NSTrackingInVisibleRect,
-                    NSTrackingMouseEnteredAndExited, NSTrackingMouseMoved,
-                    NSView, NSWindowCollectionBehaviorCanJoinAllSpaces,
+                    NSTextAlignmentRight, NSView,
+                    NSWindowCollectionBehaviorCanJoinAllSpaces,
                     NSWindowCollectionBehaviorFullScreenAuxiliary,
                     NSWindowCollectionBehaviorStationary,
                     NSWindowStyleMaskBorderless,
@@ -113,20 +111,6 @@ class Picture(NSView):
    def rightMouseUp_(self, event):
       self.tell(event, f"<ButtonRelease-{RIGHT_BUTTON}>")
 
-   def mouseMoved_(self, event):
-      """Purpose: tell when the mouse comes onto what can be seen."""
-      self.note(event, self.glass.is_solid(*self.spot(event)))
-
-   def mouseExited_(self, event):
-      self.note(event, False)
-
-   @objc.python_method
-   def note(self, event, inside: bool):
-      """Purpose: tell tkinter once when the mouse comes or goes."""
-      if inside != self.glass.inside:
-         self.glass.inside = inside
-         self.tell(event, "<Enter>" if inside else "<Leave>")
-
    @objc.python_method
    def spot(self, event) -> tuple:
       """Purpose: return where the mouse is, from the top left corner."""
@@ -173,32 +157,36 @@ class Glass:
       self.panel.setHidesOnDeactivate_(False)
       self.panel.setLevel_(NSStatusWindowLevel)
       self.panel.setCollectionBehavior_(EVERYWHERE)
-      # ----- To set it at all, even to False, would end the clear parts'
-      # ----- way of letting clicks through
-      if through:
-         self.panel.setIgnoresMouseEvents_(True)
       view = Picture.alloc().initWithFrame_(NSMakeRect(0, 0, 1, 1))
       view.glass = self
-      view.addTrackingArea_(
-         NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(
-            view.bounds(), NSTrackingMouseEnteredAndExited
-            | NSTrackingMouseMoved | NSTrackingActiveAlways
-            | NSTrackingInVisibleRect, view, None))
       self.layer = CALayer.layer()
       self.layer.setContentsScale_(self.unit)
       view.setLayer_(self.layer)
       view.setWantsLayer_(True)
       self.panel.setContentView_(view)
+      self.panel.setIgnoresMouseEvents_(True)
       if not through:
-         self._pass_on()
+         self._watch()
 
-   def _pass_on(self):
-      """Purpose: tell tkinter what the mouse has done."""
+   def _watch(self):
+      """Purpose: take the mouse only where he is, and tell tkinter.
+      Otherwise clicks beside him would not reach what is behind.
+      """
+      mouse, frame = NSEvent.mouseLocation(), self.panel.frame()
+      spot = (int(mouse.x - frame.origin.x),
+              int(frame.origin.y + frame.size.height - mouse.y))
+      inside = self.is_solid(*spot)
+      # ----- While he is dragged, the mouse may run ahead of him
+      if inside != self.inside and not NSEvent.pressedMouseButtons():
+         self.inside = inside
+         self.panel.setIgnoresMouseEvents_(not inside)
+         self.events.append(("<Enter>" if inside else "<Leave>", spot,
+                             self.corner()))
       while self.events:
          what, (x, y), (left, top) = self.events.popleft()
          self.top.event_generate(what, x=x, y=y, rootx=left + x,
                                  rooty=top + y)
-      self.top.after(MOUSE_MS, self._pass_on)
+      self.top.after(MOUSE_MS, self._watch)
 
    def is_solid(self, x: int, y: int) -> bool:
       """Purpose: tell whether anything is drawn at a place."""
