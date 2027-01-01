@@ -20,6 +20,7 @@ system, keys = here.part("system"), here.part("keys")
 RING = [300, 300, 460, 340]
 BELLY = (240, 45)            # in him, and just beside him
 BESIDE = (230, 1)
+CLICK_SECONDS = 10           # GitHub's Mac can be very slow
 clicks = []
 
 
@@ -47,11 +48,18 @@ def main(picture: str) -> int:
       system.take_screenshot()
       shutil.move((set(shots()) - before).pop(), picture)
 
+   def leave(deadline: float):
+      """Purpose: close him once the click is there, or is not coming."""
+      if "mute" in clicks or time.monotonic() > deadline:
+         pill.root.destroy()
+      else:
+         after(50, lambda: leave(deadline))
+
    after(1200, photograph)
    after(2000, lambda: click(BESIDE))
    after(2400, lambda: clicks.append("then"))
    after(2500, lambda: click(BELLY))
-   after(3000, pill.root.destroy)
+   after(2600, lambda: leave(time.monotonic() + CLICK_SECONDS))
    pill.root.mainloop()
    passed = clicks == ["then", "mute"]
    print("PASS" if passed else "FAIL", " a click on him mutes, one beside "
