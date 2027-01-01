@@ -32,15 +32,25 @@ jobs:
         with: {python-version: "3.12"}
       - run: bash install.sh
       - run: bash tests/desktop.sh
-      - run: .venv/bin/python tests/real_mac.py
-        if: always()
-        continue-on-error: true
       - if: always()
         continue-on-error: true
+        shell: bash {0}
         run: |
-          open ~/Applications/Cosmo.app; sleep 100
-          cat .runtime/last_run.log; pgrep -fl app.py; screencapture -x icon.png
-          pkill -f cosmo/app.py
+          cat ~/Applications/Cosmo.app/Contents/MacOS/Cosmo
+          codesign -dv ~/Applications/Cosmo.app
+          echo "=== by its icon"
+          open ~/Applications/Cosmo.app; echo "open said $?"; sleep 45
+          ps -axo pid,etime,command | grep -i cosmo | grep -v grep
+          ls -la .runtime; cat .runtime/last_run.log
+          screencapture -x icon.png
+          ls -t ~/Library/Logs/DiagnosticReports | head
+          log show --last 2m --style compact --predicate 'eventMessage CONTAINS[c] "cosmo"' | grep -v "sudo\|git" | tail -60 | cut -c1-400
+          pkill -f cosmo/app.py; sleep 3
+          echo "=== directly"
+          ~/Applications/Cosmo.app/Contents/MacOS/Cosmo > direct.txt 2>&1 &
+          sleep 40; ps -axo pid,etime,command | grep "cosmo/app.py" | grep -v grep
+          cat direct.txt .runtime/last_run.log; screencapture -x direct.png
+          pkill -f cosmo/app.py; true
       - if: always()
         continue-on-error: true
         run: |

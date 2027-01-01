@@ -109,7 +109,7 @@ def main() -> int:
    engine = voice.load_voice("joe", print)
    clips = [record(engine, text) for text in (
       "Tell me a story about a lighthouse, please.",
-      "Stop. Stop talking now.", "Cosmo, close yourself.")]
+      "Stop.", "Cosmo, close yourself.")]
    app = App()
    user = threading.Thread(target=talk, args=(app, clips), daemon=True)
    user.start()
