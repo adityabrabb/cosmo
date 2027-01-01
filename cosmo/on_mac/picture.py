@@ -2,11 +2,13 @@
 
 tkinter makes a clear window; the picture is a layer on top of it, in the
 full sharpness of a Retina screen. Clicks on clear parts go to whatever is
-behind.
+behind. tkinter ignores the mouse while another app is in front, which is
+always, so the picture passes it on.
 """
 import tkinter as tk
 
 import numpy as np
+import objc
 from AppKit import (NSApp, NSApplication,
                     NSApplicationActivationPolicyAccessory, NSColor, NSFont,
                     NSFontAttributeName, NSForegroundColorAttributeName,
@@ -15,7 +17,10 @@ from AppKit import (NSApp, NSApplication,
                     NSParagraphStyleAttributeName, NSStatusWindowLevel,
                     NSStringDrawingTruncatesLastVisibleLine,
                     NSStringDrawingUsesLineFragmentOrigin,
-                    NSTextAlignmentRight, NSView, NSViewHeightSizable,
+                    NSTextAlignmentRight, NSTrackingActiveAlways,
+                    NSTrackingArea, NSTrackingInVisibleRect,
+                    NSTrackingMouseEnteredAndExited, NSTrackingMouseMoved,
+                    NSView, NSViewHeightSizable,
                     NSViewWidthSizable,
                     NSWindowCollectionBehaviorCanJoinAllSpaces,
                     NSWindowCollectionBehaviorFullScreenAuxiliary,
@@ -86,11 +91,51 @@ class Canvas:
 
 
 class Picture(NSView):
-   """Purpose: lie over tkinter's window and leave the mouse to it."""
+   """Purpose: lie over tkinter's window and tell it about the mouse."""
 
-   def hitTest_(self, point):
-      """Purpose: say that no click is for this."""
-      return None
+   def acceptsFirstMouse_(self, event) -> bool:
+      """Purpose: take clicks although another app is in front."""
+      return True
+
+   def mouseDown_(self, event):
+      self.tell(event, "<ButtonPress-1>")
+
+   def mouseDragged_(self, event):
+      self.tell(event, "<B1-Motion>")
+
+   def mouseUp_(self, event):
+      self.tell(event, "<ButtonRelease-1>")
+
+   def rightMouseUp_(self, event):
+      self.tell(event, f"<ButtonRelease-{RIGHT_BUTTON}>")
+
+   def mouseMoved_(self, event):
+      """Purpose: tell when the mouse comes onto what can be seen."""
+      self.note(event, self.glass.is_solid(*self.spot(event)))
+
+   def mouseExited_(self, event):
+      self.note(event, False)
+
+   @objc.python_method
+   def note(self, event, inside: bool):
+      """Purpose: tell tkinter once when the mouse comes or goes."""
+      if inside != self.glass.inside:
+         self.glass.inside = inside
+         self.tell(event, "<Enter>" if inside else "<Leave>")
+
+   @objc.python_method
+   def spot(self, event) -> tuple:
+      """Purpose: return where the mouse is, from the top left corner."""
+      place = self.convertPoint_fromView_(event.locationInWindow(), None)
+      return int(place.x), int(self.bounds().size.height - place.y)
+
+   @objc.python_method
+   def tell(self, event, what: str):
+      """Purpose: pass one event of the mouse on to tkinter."""
+      x, y = self.spot(event)
+      top = self.glass.top
+      top.event_generate(what, x=x, y=y, rootx=top.winfo_x() + x,
+                         rooty=top.winfo_y() + y)
 
 
 class Glass:
@@ -125,12 +170,28 @@ class Glass:
          self.window.setIgnoresMouseEvents_(True)
       behind = self.window.contentView()
       view = Picture.alloc().initWithFrame_(behind.bounds())
+      view.glass = self
+      self.inside = False         # the mouse is on him
+      self.pixels = None
+      view.addTrackingArea_(
+         NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(
+            view.bounds(), NSTrackingMouseEnteredAndExited
+            | NSTrackingMouseMoved | NSTrackingActiveAlways
+            | NSTrackingInVisibleRect, view, None))
       view.setAutoresizingMask_(NSViewWidthSizable | NSViewHeightSizable)
       self.layer = CALayer.layer()
       self.layer.setContentsScale_(self.unit)
       view.setLayer_(self.layer)
       view.setWantsLayer_(True)
       behind.addSubview_(view)
+
+   def is_solid(self, x: int, y: int) -> bool:
+      """Purpose: tell whether anything is drawn at a place."""
+      row, column = int(y*self.unit), int(x*self.unit)
+      high, wide = self.pixels.shape[:2] if self.pixels is not None else (
+         0, 0)
+      return (0 <= row < high and 0 <= column < wide
+              and bool(self.pixels[row, column, 3]))
 
    def screen(self) -> tuple:
       """Purpose: return the right and bottom end of the main screen."""
@@ -146,6 +207,7 @@ class Glass:
 
    def show(self, canvas: Canvas, corner=None, strength=255):
       """Purpose: make a canvas the look of this window."""
+      self.pixels = canvas.pixels
       CATransaction.begin()
       CATransaction.setDisableActions_(True)      # no slow blend
       self.layer.setContents_(CGBitmapContextCreateImage(canvas.context))

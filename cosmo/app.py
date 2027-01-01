@@ -180,6 +180,7 @@ class App:
          lambda text: self.standby or self.log(text),
          lambda text: self.pill.show("starting", text))
       self.log(f"speech to text: {transcriber.name}")
+      self.microphone.echo_level = self.speaker.echo_level
       if not self.microphone.restart():
          self.mic_problem = "I can't find a microphone"
       self.mic_seen = self.mic_opened = time.monotonic()
@@ -195,7 +196,7 @@ class App:
       guess = ()                # (speech so far, hint, words, unsure ones)
       while not self.closing.is_set():
          try:
-            block, without_us = self.microphone.blocks.get(timeout=0.5)
+            block, without_us, echo = self.microphone.blocks.get(timeout=0.5)
          except queue.Empty:
             self._find_microphone()
             continue
@@ -209,7 +210,6 @@ class App:
             # ----- Much talk is no noise if it is talk with him
             self.answered = False
             segmenter.trust_room()
-         echo = self.speaker.echo_level()
          block, loud = gate.pick(block, without_us, echo > 0)
          clean = self.speaker.clean = gate.works
          audio = segmenter.push(block, echo, loud, gate.missed)

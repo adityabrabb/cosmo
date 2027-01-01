@@ -9,8 +9,8 @@ import constants as C
 class EchoGate:
    """Purpose: choose what to listen to while this assistant speaks.
    The microphone comes a second time, without what this app plays; see the
-   sound modules. That version also makes far-off chatter loud, so the plain one
-   decides whether somebody close to the computer is speaking.
+   sound modules. That version also makes far-off chatter loud, so the plain
+   one decides whether somebody close to the computer is speaking.
    """
 
    def __init__(self):
@@ -40,11 +40,12 @@ class EchoGate:
       energy, rest = loudness(plain)**2, loudness(clean)
       self.recent.append(energy)
       # ----- Our voice reached the plain one; is the other one silent?
+      only_us = energy >= C.SPEECH_RMS**2 and rest < C.CLEAN_SILENCE_RMS
       if energy >= C.SPEECH_RMS**2:
-         self.proof.append(rest < C.CLEAN_SILENCE_RMS)
+         self.proof.append(only_us)
       if rest < C.CLEAN_SILENCE_RMS:
          self.echo += C.ECHO_LEARNING*(energy - self.echo)
-      if not self.works:
+      if not self.works and not only_us:
          return plain, None
       speech = rest >= C.CLEAN_SPEECH_RMS
       near = np.mean(self.recent) - C.ECHO_MARGIN*self.echo

@@ -85,7 +85,7 @@ def drive(app: App, clips: dict):
       pad = np.zeros(round(C.SAMPLE_RATE*1.5), np.int16)
       audio = np.concatenate([clips[key], pad])
       for i in range(0, len(audio) - size + 1, size):
-         app.microphone.blocks.put((audio[i:i + size], None))
+         app.microphone.blocks.put((audio[i:i + size], None, 0.0))
 
    def turn(key: str) -> str:
       start = len(C.LOG_FILE.read_text(encoding="utf-8"))
@@ -138,7 +138,7 @@ def drive(app: App, clips: dict):
 if __name__ == "__main__":
    real = Microphone()
    real.start()
-   block, _ = real.blocks.get(timeout=5)
+   block, *_ = real.blocks.get(timeout=5)
    real.stop()
    check("real microphone opens", len(block) == 800)
    with tempfile.TemporaryDirectory() as folder:

@@ -115,7 +115,9 @@ class Microphone:
    """Purpose: stream the default microphone into a queue."""
 
    def __init__(self):
-      self.blocks = queue.Queue()     # (block, the same without our voice)
+      # ----- (block, the same without our voice, how loud that voice was)
+      self.blocks = queue.Queue()
+      self.echo_level = lambda: 0.0
       self.clean = collections.deque(maxlen=3)
       self.stream = None
       self.second = None
@@ -139,7 +141,8 @@ class Microphone:
          clean = self.clean.popleft()
       except IndexError:
          clean = None
-      self.blocks.put((data[:, 0].copy(), clean))
+      # ----- Asked now: by the time the block is looked at, he may be silent
+      self.blocks.put((data[:, 0].copy(), clean, self.echo_level()))
 
    def stop(self):
       """Purpose: release the microphone."""
