@@ -12,7 +12,7 @@ def clean(self, block):
 own_voice.Cleaner.clean = clean
 add = own_voice.Player.add; quiet = own_voice.Player.silence
 def note(self, samples):
-   now = time.monotonic(); gap = now - self.ends; add(self, samples); writes.append((now, len(samples)/C.VOICE_RATE, gap))
+   now = time.monotonic(); gap = now - self.ends; made = add(self, samples); writes.append((now, len(samples)/C.VOICE_RATE, gap)); return made
 own_voice.Player.add = note
 import on_mac.sound as M
 go = M.Microphone._go_on
