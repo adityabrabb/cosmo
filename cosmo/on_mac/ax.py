@@ -4,6 +4,8 @@ Accessibility, the interface that VoiceOver uses.
 A thing is a window, a button and so on; its facts go by names like
 AXTitle. A thing that has gone, or a program that hangs, gives None.
 """
+import ctypes
+
 import objc
 from ApplicationServices import (
    AXIsProcessTrusted, AXIsProcessTrustedWithOptions,
@@ -17,6 +19,7 @@ from ApplicationServices import (
    kAXValueCGPointType, kAXValueCGSizeType)
 from Foundation import NSBundle
 
+ONLY_FRONT_WINDOW = 1
 PATIENCE_SECONDS = 1.0       # with a program that does not answer
 trusted = AXIsProcessTrusted
 as_app = AXUIElementCreateApplication
@@ -24,6 +27,8 @@ as_app = AXUIElementCreateApplication
 # ----- Apple keeps this one to itself, but every window tool needs it: it
 # ----- gives a window the number that the rest of macOS knows it by
 _found = {}
+_services = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices."
+                        "framework/ApplicationServices")
 objc.loadBundleFunctions(
    NSBundle.bundleWithIdentifier_("com.apple.ApplicationServices"), _found,
    [("_AXUIElementGetWindow", b"i^{__AXUIElement=}o^I")])
@@ -77,6 +82,16 @@ def act(thing, action: str) -> bool:
    """
    return AXUIElementPerformAction(thing, action) in (
       kAXErrorSuccess, kAXErrorCannotComplete)
+
+
+def to_front(process: int) -> bool:
+   """Purpose: bring a program forward; tell whether macOS agreed.
+   Newer ways are refused to a program that is not in front itself.
+   """
+   number = (ctypes.c_uint32*2)()
+   return not (_services.GetProcessForPID(process, number)
+               or _services.SetFrontProcessWithOptions(number,
+                                                       ONLY_FRONT_WINDOW))
 
 
 def select(box, letters: int) -> bool:

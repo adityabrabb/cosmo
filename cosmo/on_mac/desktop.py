@@ -3,8 +3,7 @@
 A window goes by the number macOS gives it. Its title ends with the name
 of its app, which macOS shows in the menu bar instead.
 """
-from AppKit import (NSApplicationActivateIgnoringOtherApps,
-                    NSApplicationActivationPolicyRegular,
+from AppKit import (NSApplicationActivationPolicyRegular,
                     NSRunningApplication, NSScreen)
 from Quartz import (CGWindowListCopyWindowInfo, kCGNullWindowID,
                     kCGWindowLayer, kCGWindowListExcludeDesktopElements,
@@ -154,9 +153,8 @@ def to_front(window):
    ax.put(thing, "AXMinimized", False)
    ax.put(thing, "AXMain", True)
    ax.act(thing, "AXRaise")
-   ax.put(ax.as_app(process_of(window)), "AXFrontmost", True)
-   running(process_of(window)).activateWithOptions_(
-      NSApplicationActivateIgnoringOtherApps)
+   if not ax.to_front(process_of(window)):
+      ax.put(ax.as_app(process_of(window)), "AXFrontmost", True)
 
 
 def ask_to_close(window):

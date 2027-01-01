@@ -33,16 +33,8 @@ f.kill()
 t=Path(tempfile.mkdtemp())
 ps=[forms.chat(n,k,t/n) for n,k in (("CA","lines"),("CB","line"),("CS","secret"))]
 for n in ("CA","CB","CS"): up(n)
-import ctypes
-from AppKit import NSRunningApplication, NSWorkspace
-def M1(w): d.running(d.process_of(w)).activateWithOptions_(2)
-def M2(w): ax.put(ax.as_app(d.process_of(w)),"AXFrontmost",True)
-def M3(w): d.running(d.process_of(w)).activateWithOptions_(3)
-hi=ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
-def M4(w):
-   psn=(ctypes.c_uint32*2)(); print("   gp",hi.GetProcessForPID(d.process_of(w),psn)); print("   sf",hi.SetFrontProcessWithOptions(psn,1))
 def M5(w): d.to_front(w)
-for m in (M1,M2,M3,M4,M5):
+for m in (M5,):
    for n in ("CA","CB"):
       w=find(n); m(w); time.sleep(.6); print(m.__name__,n,w,d.front(),[x[1:] for x in state()])
 [p.kill() for p in ps]

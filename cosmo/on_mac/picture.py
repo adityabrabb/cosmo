@@ -5,6 +5,7 @@ on it do not take the keyboard from the user's app, and clicks on its clear
 parts go to whatever is behind. A hidden tkinter window is told about the
 mouse, because the rest of the app uses tkinter.
 """
+import collections
 import tkinter as tk
 
 import numpy as np
@@ -41,6 +42,7 @@ __all__ = ["RIGHT_BUTTON", "Canvas", "Glass", "font", "sharp_scale"]
 # ----- Tk 9 counts the right button like everybody else
 RIGHT_BUTTON = 3 if tk.TkVersion >= 9 else 2
 SEMIBOLD, REGULAR = 0.3, 0.0
+MOUSE_MS = 20                # soon enough to drag him smoothly
 EVERYWHERE = (NSWindowCollectionBehaviorCanJoinAllSpaces
               | NSWindowCollectionBehaviorStationary
               | NSWindowCollectionBehaviorFullScreenAuxiliary)
@@ -133,11 +135,12 @@ class Picture(NSView):
 
    @objc.python_method
    def tell(self, event, what: str):
-      """Purpose: pass one event of the mouse on to tkinter."""
-      x, y = self.spot(event)
-      left, top = self.glass.corner()
-      self.glass.top.event_generate(what, x=x, y=y, rootx=left + x,
-                                    rooty=top + y)
+      """Purpose: keep one event of the mouse for tkinter.
+      tkinter may not be called from here: it would lose track of which
+      thread it runs in, and crash.
+      """
+      self.glass.events.append((what, self.spot(event),
+                                self.glass.corner()))
 
 
 class Glass:
@@ -156,6 +159,7 @@ class Glass:
       self.top = tk.Toplevel(self.root)
       self.top.withdraw()
       self.inside = False         # the mouse is on him
+      self.events = collections.deque()      # for tkinter
       self.pixels = None
       self.panel = (
          NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
@@ -185,6 +189,16 @@ class Glass:
       view.setLayer_(self.layer)
       view.setWantsLayer_(True)
       self.panel.setContentView_(view)
+      if not through:
+         self._pass_on()
+
+   def _pass_on(self):
+      """Purpose: tell tkinter what the mouse has done."""
+      while self.events:
+         what, (x, y), (left, top) = self.events.popleft()
+         self.top.event_generate(what, x=x, y=y, rootx=left + x,
+                                 rooty=top + y)
+      self.top.after(MOUSE_MS, self._pass_on)
 
    def is_solid(self, x: int, y: int) -> bool:
       """Purpose: tell whether anything is drawn at a place."""
