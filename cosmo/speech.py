@@ -48,10 +48,11 @@ class Segmenter:
       missed blocks were speech too, though that shows only now.
       """
       ours = bool(echo)
+      least = C.SPEECH_RMS
       if loud is None:
          loud = loudness(block)
       else:
-         echo = 0.0
+         least, echo = C.CLEAN_SPEECH_RMS, 0.0
       self.loud = loud
       # ----- Our own voice must not make the room seem noisy
       if not ours:
@@ -60,7 +61,7 @@ class Segmenter:
          levels = np.array(self.levels)
          self.room = float(np.percentile(levels, C.ROOM_PERCENTILE))
          self.noisy = np.mean(levels >= C.SPEECH_RMS) >= C.NOISY_SHARE
-      limit = max(C.SPEECH_RMS, echo, min(
+      limit = max(least, echo, min(
          self.room*C.ABOVE_ROOM, C.MAX_SPEECH_RMS))
       if self.active and not self.noisy:
          limit *= C.QUIETER      # the end of a sentence is often soft

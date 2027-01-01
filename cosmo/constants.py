@@ -127,11 +127,12 @@ ECHO_SECONDS = 0.5           # the sound arrives this much later
 # ----- Windows can take our voice out of the microphone. Measured at 100%
 # ----- volume: it leaves nothing of it, but makes chatter 20 times louder
 CLEAN_SILENCE_RMS = 60       # nobody speaks
-CLEAN_SPEECH_RMS = 400       # somebody does, near or far
+CLEAN_SPEECH_RMS = _names.CLEAN_SPEECH_RMS    # somebody does, near or far
 NEAR_BLOCKS = 2              # judge how close they are over 0.1 s
-NEAR_RMS = 450               # this loud in the plain one is close
+NEAR_RMS = _names.NEAR_RMS   # this loud in the plain one is close
 CLOSE_BLOCKS = 8             # and stays so for 0.4 s, for the soft sounds
-ECHO_MARGIN = 5.0            # our voice may be this much above its usual
+# ----- Our voice may be this much above its usual
+ECHO_MARGIN = _names.ECHO_MARGIN
 ECHO_LEARNING = 0.03
 PROOF_BLOCKS = 200           # loud moments of our voice that are remembered
 PROOF_NEEDED = 10            # so many show whether Windows removes it

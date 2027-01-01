@@ -135,6 +135,14 @@ class Glass:
       # ----- tkinter resets the see-through mode when it shows a window
       make_layered(self.handle, self.more)
 
+   def corner(self) -> tuple:
+      """Purpose: return its left and top, in steps of the mouse."""
+      return self.top.winfo_x(), self.top.winfo_y()
+
+   def move(self, left: int, top: int):
+      """Purpose: move it, in steps of the mouse."""
+      self.top.geometry(f"+{left}+{top}")
+
    def show(self, canvas: Canvas, corner=None, strength=255):
       """Purpose: make a canvas the look of this window."""
       canvas.show(self.handle, corner, strength)

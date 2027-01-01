@@ -66,3 +66,6 @@ BROWSERS = {"chrome": ("chrome.exe", " - Google Chrome"),
             "firefox": ("firefox.exe", "Mozilla Firefox"),
             "brave": ("brave.exe", " - Brave")}
 BUBBLE_FONTS = (("Segoe UI Semibold", 12, 600), ("Segoe UI", 10, 600))
+
+# ----- Without our voice, the microphone also makes far-off chatter loud
+CLEAN_SPEECH_RMS, NEAR_RMS, ECHO_MARGIN = 400, 450, 5.0

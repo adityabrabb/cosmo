@@ -112,3 +112,7 @@ BROWSERS = {"chrome": ("google-chrome", " - Google Chrome"),
             "brave": ("brave-browser", " - Brave")}
 _SANS = "Inter,Cantarell,Ubuntu,Noto Sans,sans-serif"
 BUBBLE_FONTS = ((_SANS, 12, 600), (_SANS, 10, 600))
+
+# ----- own_voice.py leaves far-off chatter as soft as it is, so what remains
+# ----- needs no second look at how close it is
+CLEAN_SPEECH_RMS, NEAR_RMS, ECHO_MARGIN = 150, 0, 0

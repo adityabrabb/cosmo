@@ -30,13 +30,13 @@ def main(picture: str) -> int:
    pill.show("approve", "Delete the file notes.txt? नमस्ते", "Claude")
    approval.write(approval.MARK, {"box": RING, "seconds": 3,
                                   "at": time.time()})
-   top, after = pill.glass.top, pill.root.after
+   after = pill.root.after
    scale = pill.scale/pill.glass.unit
 
    def click(spot: tuple):
       """Purpose: click a place in his window."""
-      keys.click_at(top.winfo_x() + spot[0]*scale,
-                    top.winfo_y() + spot[1]*scale)
+      left, top = pill.glass.corner()
+      keys.click_at(left + spot[0]*scale, top + spot[1]*scale)
 
    def photograph():
       """Purpose: save the screen where the caller wants it."""

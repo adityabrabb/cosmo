@@ -99,3 +99,7 @@ BROWSERS = {"safari": ("Safari", "Safari"),
             "firefox": ("Firefox", "Firefox"),
             "brave": ("Brave Browser", "Brave Browser")}
 BUBBLE_FONTS = (("", 12, 600), ("", 10, 600))      # "" is the system's own
+
+# ----- own_voice.py leaves far-off chatter as soft as it is, so what remains
+# ----- needs no second look at how close it is
+CLEAN_SPEECH_RMS, NEAR_RMS, ECHO_MARGIN = 150, 0, 0

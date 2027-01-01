@@ -64,8 +64,7 @@ class Pill:
    def _press(self, event):
       """Purpose: remember where a click or drag began."""
       self.moved = False
-      self.grab = (event.x_root, event.y_root, self.glass.top.winfo_x(),
-                   self.glass.top.winfo_y())
+      self.grab = (event.x_root, event.y_root, *self.glass.corner())
 
    def _drag(self, event):
       """Purpose: move him with the mouse."""
@@ -73,8 +72,7 @@ class Pill:
       down = event.y_root - self.grab[1]
       if self.moved or abs(across) + abs(down) > 4:
          self.moved = True
-         self.glass.top.geometry(
-            f"+{self.grab[2] + across}+{self.grab[3] + down}")
+         self.glass.move(self.grab[2] + across, self.grab[3] + down)
 
    def _release(self, event):
       """Purpose: a click on the X closes, any other click mutes."""

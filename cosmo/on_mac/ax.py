@@ -13,8 +13,8 @@ from ApplicationServices import (
    AXUIElementPerformAction, AXUIElementSetAttributeValue,
    AXUIElementSetMessagingTimeout, AXValueCreate, AXValueGetType,
    AXValueGetValue, AXValueRef, kAXErrorCannotComplete, kAXErrorSuccess,
-   kAXTrustedCheckOptionPrompt, kAXValueAXErrorType, kAXValueCGPointType,
-   kAXValueCGSizeType)
+   kAXTrustedCheckOptionPrompt, kAXValueAXErrorType, kAXValueCFRangeType,
+   kAXValueCGPointType, kAXValueCGSizeType)
 from Foundation import NSBundle
 
 PATIENCE_SECONDS = 1.0       # with a program that does not answer
@@ -77,6 +77,14 @@ def act(thing, action: str) -> bool:
    """
    return AXUIElementPerformAction(thing, action) in (
       kAXErrorSuccess, kAXErrorCannotComplete)
+
+
+def select(box, letters: int) -> bool:
+   """Purpose: select the first letters of a text; tell if that worked."""
+   whole = AXValueCreate(kAXValueCFRangeType, (0, letters))
+   put(box, "AXSelectedTextRange", whole)
+   chosen = fact(box, "AXSelectedText")
+   return bool(chosen) and chosen == fact(box, "AXValue")
 
 
 def number_of(window) -> int:

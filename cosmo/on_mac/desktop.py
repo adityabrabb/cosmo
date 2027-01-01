@@ -3,7 +3,8 @@
 A window goes by the number macOS gives it. Its title ends with the name
 of its app, which macOS shows in the menu bar instead.
 """
-from AppKit import (NSApplicationActivationPolicyRegular,
+from AppKit import (NSApplicationActivateIgnoringOtherApps,
+                    NSApplicationActivationPolicyRegular,
                     NSRunningApplication, NSScreen)
 from Quartz import (CGWindowListCopyWindowInfo, kCGNullWindowID,
                     kCGWindowLayer, kCGWindowListExcludeDesktopElements,
@@ -151,9 +152,11 @@ def to_front(window):
    if not thing:
       return
    ax.put(thing, "AXMinimized", False)
-   ax.put(ax.as_app(process_of(window)), "AXFrontmost", True)
    ax.put(thing, "AXMain", True)
    ax.act(thing, "AXRaise")
+   ax.put(ax.as_app(process_of(window)), "AXFrontmost", True)
+   running(process_of(window)).activateWithOptions_(
+      NSApplicationActivateIgnoringOtherApps)
 
 
 def ask_to_close(window):
@@ -210,5 +213,10 @@ def show_desktop():
 
 
 def select_all():
-   """Purpose: select everything in the box that has the keyboard."""
-   keys.tap("a", command=True)
+   """Purpose: select everything in the box that has the keyboard.
+   Command and A does nothing in an app without that menu command.
+   """
+   box = ax.fact(ax.as_app(process_of(front())), "AXFocusedUIElement")
+   text = box and ax.fact(box, "AXValue")
+   if not text or not ax.select(box, keys.units(text)):
+      keys.tap("a", command=True)

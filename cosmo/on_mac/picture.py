@@ -1,30 +1,32 @@
 """Purpose: show a picture with soft, see-through edges on a Mac's desktop.
 
-tkinter makes a clear window; the picture is a layer on top of it, in the
-full sharpness of a Retina screen. Clicks on clear parts go to whatever is
-behind. tkinter ignores the mouse while another app is in front, which is
-always, so the picture passes it on.
+A panel of macOS shows it, in the full sharpness of a Retina screen. Clicks
+on it do not take the keyboard from the user's app, and clicks on its clear
+parts go to whatever is behind. A hidden tkinter window is told about the
+mouse, because the rest of the app uses tkinter.
 """
 import tkinter as tk
 
 import numpy as np
 import objc
-from AppKit import (NSApp, NSApplication,
-                    NSApplicationActivationPolicyAccessory, NSColor, NSFont,
+from AppKit import (NSApplication, NSApplicationActivationPolicyAccessory,
+                    NSBackingStoreBuffered, NSColor, NSFont,
                     NSFontAttributeName, NSForegroundColorAttributeName,
                     NSGraphicsContext, NSLineBreakByTruncatingTail,
-                    NSLineBreakByWordWrapping, NSMutableParagraphStyle,
-                    NSParagraphStyleAttributeName, NSStatusWindowLevel,
+                    NSLineBreakByWordWrapping, NSMakeRect,
+                    NSMutableParagraphStyle, NSPanel,
+                    NSParagraphStyleAttributeName, NSScreen,
+                    NSStatusWindowLevel,
                     NSStringDrawingTruncatesLastVisibleLine,
                     NSStringDrawingUsesLineFragmentOrigin,
                     NSTextAlignmentRight, NSTrackingActiveAlways,
                     NSTrackingArea, NSTrackingInVisibleRect,
                     NSTrackingMouseEnteredAndExited, NSTrackingMouseMoved,
-                    NSView, NSViewHeightSizable,
-                    NSViewWidthSizable,
-                    NSWindowCollectionBehaviorCanJoinAllSpaces,
+                    NSView, NSWindowCollectionBehaviorCanJoinAllSpaces,
                     NSWindowCollectionBehaviorFullScreenAuxiliary,
-                    NSWindowCollectionBehaviorStationary)
+                    NSWindowCollectionBehaviorStationary,
+                    NSWindowStyleMaskBorderless,
+                    NSWindowStyleMaskNonactivatingPanel)
 from Foundation import NSAttributedString
 from Quartz import (CALayer, CATransaction, CGBitmapContextCreate,
                     CGBitmapContextCreateImage, CGColorSpaceCreateDeviceRGB,
@@ -91,7 +93,7 @@ class Canvas:
 
 
 class Picture(NSView):
-   """Purpose: lie over tkinter's window and tell it about the mouse."""
+   """Purpose: hold the picture and tell tkinter about the mouse."""
 
    def acceptsFirstMouse_(self, event) -> bool:
       """Purpose: take clicks although another app is in front."""
@@ -133,9 +135,9 @@ class Picture(NSView):
    def tell(self, event, what: str):
       """Purpose: pass one event of the mouse on to tkinter."""
       x, y = self.spot(event)
-      top = self.glass.top
-      top.event_generate(what, x=x, y=y, rootx=top.winfo_x() + x,
-                         rooty=top.winfo_y() + y)
+      left, top = self.glass.corner()
+      self.glass.top.event_generate(what, x=x, y=y, rootx=left + x,
+                                    rooty=top + y)
 
 
 class Glass:
@@ -144,46 +146,45 @@ class Glass:
    def __init__(self, title: str, parent=None, through=False):
       """Purpose: make the window; clicks can go straight through it."""
       self.unit = sharp_scale()  # pixels in one step of the mouse or a window
+      self.through = through
       self.root = parent or tk.Tk()
       if not parent:
          self.root.withdraw()
          # ----- No picture in the Dock and no menu bar of its own
          NSApplication.sharedApplication().setActivationPolicy_(
             NSApplicationActivationPolicyAccessory)
-      self.top = tk.Toplevel(self.root, background="systemTransparent")
-      # ----- A click on it must not take the keyboard from the user's app
-      self.top.tk.call("::tk::unsupported::MacWindowStyle", "style",
-                       self.top, "help", "noActivates")
-      self.top.attributes("-transparent", True)
-      # ----- The name is the only way from tkinter's window to macOS's
-      name = f"cosmo {id(self)}"
-      self.top.title(name)
-      self.top.update()
-      self.window = next(w for w in NSApp.windows() if w.title() == name)
-      self.top.title(title)
-      self.window.setOpaque_(False)
-      self.window.setHasShadow_(False)
-      self.window.setBackgroundColor_(NSColor.clearColor())
-      self.window.setLevel_(NSStatusWindowLevel)
-      self.window.setCollectionBehavior_(EVERYWHERE)
-      if through:
-         self.window.setIgnoresMouseEvents_(True)
-      behind = self.window.contentView()
-      view = Picture.alloc().initWithFrame_(behind.bounds())
-      view.glass = self
+      self.top = tk.Toplevel(self.root)
+      self.top.withdraw()
       self.inside = False         # the mouse is on him
       self.pixels = None
+      self.panel = (
+         NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
+            NSMakeRect(0, 0, 1, 1), NSWindowStyleMaskBorderless
+            | NSWindowStyleMaskNonactivatingPanel, NSBackingStoreBuffered,
+            False))
+      self.panel.setTitle_(title)
+      self.panel.setOpaque_(False)
+      self.panel.setHasShadow_(False)
+      self.panel.setBackgroundColor_(NSColor.clearColor())
+      self.panel.setHidesOnDeactivate_(False)
+      self.panel.setLevel_(NSStatusWindowLevel)
+      self.panel.setCollectionBehavior_(EVERYWHERE)
+      # ----- To set it at all, even to False, would end the clear parts'
+      # ----- way of letting clicks through
+      if through:
+         self.panel.setIgnoresMouseEvents_(True)
+      view = Picture.alloc().initWithFrame_(NSMakeRect(0, 0, 1, 1))
+      view.glass = self
       view.addTrackingArea_(
          NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(
             view.bounds(), NSTrackingMouseEnteredAndExited
             | NSTrackingMouseMoved | NSTrackingActiveAlways
             | NSTrackingInVisibleRect, view, None))
-      view.setAutoresizingMask_(NSViewWidthSizable | NSViewHeightSizable)
       self.layer = CALayer.layer()
       self.layer.setContentsScale_(self.unit)
       view.setLayer_(self.layer)
       view.setWantsLayer_(True)
-      behind.addSubview_(view)
+      self.panel.setContentView_(view)
 
    def is_solid(self, x: int, y: int) -> bool:
       """Purpose: tell whether anything is drawn at a place."""
@@ -195,15 +196,31 @@ class Glass:
 
    def screen(self) -> tuple:
       """Purpose: return the right and bottom end of the main screen."""
-      return (self.top.winfo_screenwidth()*self.unit,
-              self.top.winfo_screenheight()*self.unit)
+      size = NSScreen.screens()[0].frame().size
+      return size.width*self.unit, size.height*self.unit
 
    def place(self, left: int, top: int, width: int, height: int):
       """Purpose: set its place and size on the screen, given in pixels."""
-      left, top, width, height = (round(side/self.unit)
+      left, top, width, height = (side/self.unit
                                   for side in (left, top, width, height))
-      self.top.geometry(f"{max(width, 1)}x{max(height, 1)}+{left}+{top}")
-      self.top.update_idletasks()
+      # ----- macOS counts from the bottom
+      bottom = NSScreen.screens()[0].frame().size.height - top - height
+      self.panel.setFrame_display_(NSMakeRect(left, bottom, width, height),
+                                   True)
+      if not self.through:
+         self.reveal()
+
+   def corner(self) -> tuple:
+      """Purpose: return its left and top, in steps of the mouse."""
+      frame = self.panel.frame()
+      high = NSScreen.screens()[0].frame().size.height
+      return (round(frame.origin.x),
+              round(high - frame.origin.y - frame.size.height))
+
+   def move(self, left: int, top: int):
+      """Purpose: move it, in steps of the mouse."""
+      high = NSScreen.screens()[0].frame().size.height
+      self.panel.setFrameTopLeftPoint_((left, high - top))
 
    def show(self, canvas: Canvas, corner=None, strength=255):
       """Purpose: make a canvas the look of this window."""
@@ -216,11 +233,11 @@ class Glass:
 
    def reveal(self):
       """Purpose: show it without taking the keyboard."""
-      self.window.orderFrontRegardless()
+      self.panel.orderFrontRegardless()
 
    def hide(self):
       """Purpose: take it off the screen."""
-      self.window.orderOut_(None)
+      self.panel.orderOut_(None)
 
 
 def font(name: str, height: int, weight: int):
