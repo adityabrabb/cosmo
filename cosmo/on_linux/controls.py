@@ -32,6 +32,7 @@ CLICKS = ("click", "press", "activate", "jump", "open", "toggle", "select",
           "check", "uncheck")
 NAMELESS = "unnamed box"     # as many editors are
 FOCUS_SECONDS = 0.5
+FLOATING = {MENU, POPUP_MENU, WINDOW}   # not inside what opened them
 ADDRESS_BARS = ("address and search bar", "enter address", "address bar")
 
 
@@ -85,22 +86,20 @@ class Control(AnyControl):
                             if click in names), 0)
                ask("action_do_action", action, best)
                return
-         self._pick()
+         if not (self._pick() or self._by_mouse()):
+            raise RuntimeError("it cannot be clicked by name")
 
    def _by_hand(self) -> bool:
       """Purpose: press it as the user would; tell if that was possible."""
       if desktop.ON_WAYLAND:
-         # ----- Programs have no mouse there, but a button takes a key
+         # ----- A button takes a key, which leaves the mouse alone
          return self.kind == BUTTON and self._by_key()
-      left, top, right, bottom = self.box() or (0, 0, 0, 0)
-      if right <= left or bottom <= top:
-         return False
-      desktop.keys.click_at((left + right)//2, (top + bottom)//2)
-      return True
+      return self._by_mouse()
 
    def _by_key(self) -> bool:
       """Purpose: press a button with Space, once it has the keyboard."""
-      self.focus()
+      if not self._grab():
+         return False
       deadline = time.monotonic() + FOCUS_SECONDS
       while FOCUSED not in states(self.thing):
          if time.monotonic() > deadline:
@@ -109,23 +108,41 @@ class Control(AnyControl):
       desktop.tap("space")
       return True
 
-   def _pick(self):
+   def _by_mouse(self) -> bool:
+      """Purpose: click its middle, if the user could do that too."""
+      found = self.measure(self.thing)
+      if not found or min(found[2:]) <= 0:
+         return False
+      left, top = found[0] + found[2]//2, found[1] + found[3]//2
+      if not in_sight(self.thing, left, top, self.measure):
+         return False
+      desktop.click_at(left, top)
+      return True
+
+   def _pick(self) -> bool:
       """Purpose: choose a tab or an item, which its parent does."""
       parent = ask("accessible_get_parent", self.thing)
       try:
          with side(parent, "selection") as selection:
-            if not selection or not ask(
-                  "selection_select_child", selection,
-                  ask("accessible_get_index_in_parent", self.thing)):
-               raise RuntimeError("it cannot be clicked by name")
+            return bool(selection and ask(
+               "selection_select_child", selection,
+               ask("accessible_get_index_in_parent", self.thing)))
       finally:
          release(parent)
 
+   def _grab(self) -> bool:
+      """Purpose: ask its program to give it the keyboard."""
+      with side(self.thing, "component") as place:
+         try:
+            return bool(place and ask("component_grab_focus", place))
+         except OSError:
+            return False       # GTK 4 does not do this
+
    def focus(self):
       """Purpose: let the keyboard go to this control."""
-      with talking(), side(self.thing, "component") as place:
-         if place:
-            ask("component_grab_focus", place)
+      with talking():
+         if not (self._grab() or self._by_mouse()):
+            raise RuntimeError("it does not take the keyboard")
 
    def scroll(self):
       """Purpose: bring it into view; raises if it does not scroll."""
@@ -195,9 +212,27 @@ def on_screen(thing):
    return extents(thing, atspi.ON_SCREEN)
 
 
+def in_sight(thing, left: int, top: int, measure) -> bool:
+   """Purpose: tell whether a place in a thing is not scrolled away, so
+   that everything around the thing has this place too.
+   """
+   inner = held(thing)
+   while inner and ask("accessible_get_role", inner) not in FLOATING:
+      outer = ask("accessible_get_parent", inner)
+      release(inner)
+      inner = outer
+      found = inner and measure(inner)
+      if found and not (0 <= left - found[0] < found[2]
+                        and 0 <= top - found[1] < found[3]):
+         release(inner)
+         return False
+   release(inner)
+   return True
+
+
 def measure_in(window, frame):
-   """Purpose: return what measures things in a window on Wayland.
-   Programs there know only places in their own window. Some count its
+   """Purpose: return what measures things in a window whose program knows
+   only places in the window, as on Wayland and with GTK 4. Some count its
    shadow and some do not, which the shape tells; and some count in points
    that are several pixels wide, which the size tells.
    """
@@ -229,9 +264,11 @@ class Reader:
       self.deadline = time.monotonic() + C.ANSWER_MS/1000
       with talking():
          app, frame = find(window)
-         self.blocks = bool(app) and is_gtk_3(app)
-         self.measure = (measure_in(window, frame)
-                         if frame and desktop.ON_WAYLAND else on_screen)
+         version = gtk(app) if app else 0
+         self.blocks = version == 3
+         self.measure = (
+            measure_in(window, frame)
+            if frame and (desktop.ON_WAYLAND or version == 4) else on_screen)
          try:
             for menu in menus(app) if app else ():
                try:
@@ -304,10 +341,12 @@ def find(window) -> tuple:
    return app_found, found
 
 
-def is_gtk_3(app) -> bool:
-   """Purpose: tell whether an app was made with GTK 3."""
-   return (words("accessible_get_toolkit_name", app).lower() == "gtk"
-           and words("accessible_get_toolkit_version", app).startswith("3"))
+def gtk(app) -> int:
+   """Purpose: return which GTK an app was made with, or 0."""
+   if words("accessible_get_toolkit_name", app).lower() != "gtk":
+      return 0
+   version = words("accessible_get_toolkit_version", app).split(".")[0]
+   return int(version) if version.isdigit() else 0
 
 
 def held(thing):
@@ -321,7 +360,7 @@ def menus(app) -> list:
    """Purpose: find open menus and lists that float above a window."""
    found = []
    for each in children(app):
-      if (ask("accessible_get_role", each) in (MENU, POPUP_MENU, WINDOW)
+      if (ask("accessible_get_role", each) in FLOATING
             and SHOWING in states(each)):
          found.append(each)
       else:

@@ -33,6 +33,12 @@ for name, result, inputs in (
       ("XMapWindow", c_int, [c_void_p, c_ulong]),
       ("XKillClient", c_int, [c_void_p, c_ulong]),
       ("XGetSelectionOwner", c_ulong, [c_void_p, c_ulong]),
+      ("XGetGeometry", c_int,
+       [c_void_p, c_ulong, POINTER(c_ulong)] + 2*[POINTER(c_int)]
+       + 4*[POINTER(c_uint)]),
+      ("XTranslateCoordinates", c_int,
+       [c_void_p, c_ulong, c_ulong, c_int, c_int, POINTER(c_int),
+        POINTER(c_int), POINTER(c_ulong)]),
       ("XDisplayWidth", c_int, [c_void_p, c_int]),
       ("XDisplayHeight", c_int, [c_void_p, c_int]),
       ("XResourceManagerString", c_char_p, [c_void_p])):
@@ -130,6 +136,21 @@ def look_up(window: int, name: str):
          return bytes((c_ubyte*count.value).from_address(data.value))
       finally:
          xlib.XFree(data)
+
+
+def place_of(window: int) -> list:
+   """Purpose: return left, top, width and height of a window."""
+   left, top, width, height = c_int(), c_int(), c_uint(), c_uint()
+   unused, other = byref(c_uint()), byref(c_ulong())
+   with display() as opened:
+      if not (xlib.XGetGeometry(opened, window, other, byref(left),
+                                byref(top), byref(width), byref(height),
+                                unused, unused)
+              and xlib.XTranslateCoordinates(opened, window, root(), 0, 0,
+                                             byref(left), byref(top),
+                                             other)):
+         raise OSError("that window is closed")
+   return [left.value, top.value, width.value, height.value]
 
 
 def tell_manager(window: int, name: str, *numbers: int):

@@ -43,6 +43,17 @@ def process_of(window) -> int:
    return (look_up(window, "_NET_WM_PID") or [0])[0]
 
 
+def areas(window) -> list:
+   """Purpose: return left, top, width and height of a window as the user
+   sees it, and of all that its program draws, such as its shadow.
+   """
+   left, top, width, height = whole = x11.place_of(window)
+   shadow = look_up(window, "_GTK_FRAME_EXTENTS") or [0, 0, 0, 0]
+   return [[left + shadow[0], top + shadow[2],
+            width - shadow[0] - shadow[1], height - shadow[2] - shadow[3]],
+           whole]
+
+
 def end(window):
    """Purpose: cut a window's program off. To end it by its number would be
    wrong for a Flatpak app.

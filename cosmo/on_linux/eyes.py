@@ -86,6 +86,6 @@ def go_to(left: int, top: int):
          return
       across, down = (max(-FARTHEST, min(FARTHEST, way/2))
                       for way in (left - x, top - y))
-      portal.notify("PointerMotion", str(across), str(down))
+      portal.notify("PointerMotion", f"double {across}", f"double {down}")
       time.sleep(MOVE_SECONDS)
    raise RuntimeError("the mouse did not get there, so nothing was clicked")

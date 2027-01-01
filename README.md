@@ -34,7 +34,7 @@ You need one AI agent that is already signed in, or
 | --- | --- |
 | Windows 10 and 11, 64-bit | Finished |
 | Linux with X11 | Beta, tested on Ubuntu 24.04 |
-| Linux with Wayland: GNOME 45 or newer, KDE Plasma 5.27 or newer | Beta, tested on GNOME 46 and Plasma 5.27 |
+| Linux with Wayland: GNOME 45 or newer, KDE Plasma 5.27 or newer | Beta, tested on GNOME 46 and 51, Plasma 5.27 and 6.8 |
 | Linux with another Wayland desktop, such as Sway or Hyprland | He hears, speaks and opens apps, files and web pages, but cannot see or use windows |
 | Mac with an Apple chip, macOS 14 or newer | Beta |
 

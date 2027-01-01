@@ -155,6 +155,14 @@ def type_text(text: str):
       keys.type_text(text)
 
 
+def click_at(left: int, top: int):
+   """Purpose: click a place on the screen."""
+   if ON_WAYLAND:
+      importlib.import_module("on_linux.eyes").use_mouse(left, top, "click")
+   else:
+      keys.click_at(left, top)
+
+
 def select_all():
    """Purpose: select everything in the box that has the keyboard."""
    tap("control", "a")

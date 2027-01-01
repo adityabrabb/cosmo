@@ -14,6 +14,7 @@ CAPS_LOCK = 2
 ANY_SCREEN = -1
 LATIN = (range(0x20, 0x7f), range(0xa0, 0x100))
 OTHER_LETTERS = 0x01000000   # X numbers them so, by their Unicode place
+CLICK_SECONDS = 0.05
 LEARN_SECONDS = 0.1          # for programs to notice a changed keyboard
 STEP, STEP_SECONDS = 20, 0.01    # some programs lose keys that come faster
 
@@ -60,8 +61,10 @@ def click_at(x: float, y: float):
                          ctypes.byref(old_x), ctypes.byref(old_y), ignored,
                          ignored, ignored)
       xtest.XTestFakeMotionEvent(opened, ANY_SCREEN, round(x), round(y), 0)
-      xtest.XTestFakeButtonEvent(opened, 1, 1, 0)
-      xtest.XTestFakeButtonEvent(opened, 1, 0, 0)
+      for down in (1, 0):
+         xtest.XTestFakeButtonEvent(opened, 1, down, 0)
+         xlib.XSync(opened, 0)
+         time.sleep(CLICK_SECONDS)     # GTK 4 misses a faster click
       xtest.XTestFakeMotionEvent(opened, ANY_SCREEN, old_x.value,
                                  old_y.value, 0)
 
