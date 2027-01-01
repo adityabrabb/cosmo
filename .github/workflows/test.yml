@@ -32,6 +32,24 @@ jobs:
         with: {python-version: "3.12"}
       - run: bash install.sh
       - run: bash tests/desktop.sh
+      - run: .venv/bin/python tests/real_mac.py
+        if: always()
+        continue-on-error: true
+      - if: always()
+        continue-on-error: true
+        run: |
+          open ~/Applications/Cosmo.app; sleep 100
+          cat .runtime/last_run.log; pgrep -fl app.py; screencapture -x icon.png
+          pkill -f cosmo/app.py
+      - if: always()
+        continue-on-error: true
+        run: |
+          brew install --cask blackhole-2ch switchaudio-osx || brew install blackhole-2ch switchaudio-osx
+          sudo killall coreaudiod; sleep 4
+          SwitchAudioSource -a; SwitchAudioSource -s "BlackHole 2ch"; SwitchAudioSource -t input -s "BlackHole 2ch"
+          osascript -e 'set volume output volume 100'
+          .venv/bin/python -c "import sounddevice; print(sounddevice.query_devices())"
+          .venv/bin/python -u tests/test_whole.py
       - uses: actions/upload-artifact@v7
         if: always()
-        with: {name: mac, path: look.png}
+        with: {name: mac, path: "*.png"}
