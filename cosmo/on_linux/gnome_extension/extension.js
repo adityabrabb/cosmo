@@ -30,9 +30,18 @@ const METHODS = `<node>
    </interface>
 </node>`;
 
+// Purpose: tell whether a window is about to appear. It will then come to
+// the front, which would undo a switch to another window.
+function isComing(window) {
+   const here = global.workspace_manager.get_active_workspace();
+   return !window.minimized && window.located_on_workspace(here)
+      && !window.get_compositor_private()?.visible;
+}
+
 // Purpose: list the windows a user would count, the last used one first.
 function windows() {
-   const all = global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null);
+   const all = global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null)
+      .filter(window => !isComing(window));
    const front = global.display.focus_window;
    if (front && !all.includes(front) && !front.is_override_redirect())
       all.push(front);
@@ -189,9 +198,12 @@ class Windows {
          this._hidden = shown.map(window => window.get_id());
          shown.forEach(window => window.minimize());
       } else {
-         // The last one comes to the front, as it was before
-         windows().filter(window => this._hidden?.includes(window.get_id()))
-            .reverse().forEach(window => window.unminimize());
+         const back = windows().filter(
+            window => this._hidden?.includes(window.get_id())).reverse();
+         back.forEach(window => window.unminimize());
+         // ----- The one used last comes to the front, as it was before
+         if (back.length)
+            toFront(back.at(-1));
       }
    }
 }

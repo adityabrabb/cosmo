@@ -6,8 +6,30 @@ import signal
 from unix import quiet
 
 HIDDEN = "special:cosmo"     # a workspace that nobody sees
-EMPTY = "name:desktop"       # one without windows
+EMPTY = "desktop"            # one without windows
 DONE = "ok"
+# ----- Hyprland takes orders in Lua if its settings are in Lua, as new ones
+# ----- are. Each order is first as it was before, then in Lua
+ORDERS = {
+   "focus": ("focuswindow address:{window}",
+             'hl.dsp.focus({{window="address:{window}"}})'),
+   "close": ("closewindow address:{window}",
+             'hl.dsp.window.close({{window="address:{window}"}})'),
+   "send": ("movetoworkspacesilent {space},address:{window}",
+            'hl.dsp.window.move({{window="address:{window}", '
+            'workspace="{space}", follow=false}})'),
+   "fill": ("fullscreen 1",
+            'hl.dsp.window.fullscreen({{mode="maximized"}})'),
+   "float": ("setfloating address:{window}",
+             'hl.dsp.window.float({{window="address:{window}", '
+             'action="enable"}})'),
+   "resize": ("resizewindowpixel exact {x} {y},address:{window}",
+              'hl.dsp.window.resize({{window="address:{window}", x={x}, '
+              'y={y}}})'),
+   "move": ("movewindowpixel exact {x} {y},address:{window}",
+            'hl.dsp.window.move({{window="address:{window}", x={x}, '
+            'y={y}}})'),
+   "visit": ("workspace {space}", 'hl.dsp.focus({{workspace="{space}"}})')}
 
 
 def ask(kind: str):
@@ -20,9 +42,15 @@ def ask(kind: str):
                     f"{(done.stdout + done.stderr).strip()[:200]}") from None
 
 
-def order(name: str, *inputs: str):
-   """Purpose: give Hyprland one order."""
-   done = quiet("hyprctl", "dispatch", name, " ".join(inputs))
+def order(name: str, **inputs):
+   """Purpose: give Hyprland one of the orders above."""
+   try:
+      lua = ask("status").get("configProvider") == "lua"
+   except OSError:
+      lua = False            # it is older than that question
+   text = ORDERS[name][lua].format(**inputs)
+   done = quiet("hyprctl", "dispatch", *([text] if lua
+                                         else text.split(" ", 1)))
    if done.stdout.strip() != DONE:
       raise OSError(f"Hyprland refused: {done.stdout.strip()[:200]}")
 
@@ -104,14 +132,13 @@ def inside(screen: dict) -> tuple:
 def to_front(window):
    """Purpose: bring a window to the front, also a hidden one."""
    if fact(window, "workspace", {}).get("name") == HIDDEN:
-      here = ask("activeworkspace")["id"]
-      order("movetoworkspacesilent", f"{here},address:{window}")
-   order("focuswindow", f"address:{window}")
+      order("send", window=window, space=ask("activeworkspace")["id"])
+   order("focus", window=window)
 
 
 def ask_to_close(window):
    """Purpose: do what the X button of a window does."""
-   order("closewindow", f"address:{window}")
+   order("close", window=window)
 
 
 def end(window):
@@ -121,28 +148,25 @@ def end(window):
 
 def place(window, how: str):
    """Purpose: resize or snap one window."""
-   this = f"address:{window}"
    if how == "minimize":
-      order("movetoworkspacesilent", f"{HIDDEN},{this}")
+      order("send", window=window, space=HIDDEN)
       return
    to_front(window)
-   full = bool(fact(window, "fullscreen", 0))
-   if full != (how == "maximize"):
-      order("fullscreen", "1")     # 1 leaves the bars, and it toggles
+   if bool(fact(window, "fullscreen", 0)) != (how == "maximize"):
+      order("fill")          # it toggles
    if how not in ("left", "right"):
       return
    screen = next(each for each in ask("monitors") if each["focused"])
    width, height = inside(screen)
    left, top, right, bottom = screen["reserved"]
    half = (width - left - right)//2
-   order("setfloating", this)
-   order("resizewindowpixel", f"exact {half} {height - top - bottom},{this}")
-   order("movewindowpixel", "exact", str(
-      screen["x"] + left + (half if how == "right" else 0)),
-      f"{screen['y'] + top},{this}")
+   order("float", window=window)
+   order("resize", window=window, x=half, y=height - top - bottom)
+   order("move", window=window, y=screen["y"] + top,
+         x=screen["x"] + left + (half if how == "right" else 0))
 
 
 def show_desktop():
    """Purpose: go to a workspace without windows, or back from there."""
    here = ask("activeworkspace")["name"]
-   order("workspace", "previous" if f"name:{here}" == EMPTY else EMPTY)
+   order("visit", space="previous" if here == EMPTY else f"name:{EMPTY}")
